@@ -30,3 +30,7 @@ SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) DEV_BRANCH_WARNING_DISABLED
 #include? "../../ConfigOverride.xcconfig"
 #include? "../ConfigOverride.xcconfig"
 #include? "ConfigOverride.xcconfig"
+
+// Build number for archives made in Xcode, written by scripts/set-local-build-number.sh.
+// Included last so it wins over APP_BUILD_NUMBER above and in ConfigOverride.xcconfig.
+#include? "ConfigBuildNumber.xcconfig"

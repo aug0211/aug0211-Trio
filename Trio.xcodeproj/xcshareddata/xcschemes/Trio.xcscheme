@@ -292,5 +292,24 @@
    <ArchiveAction
       buildConfiguration = "Release"
       revealArchiveInOrganizer = "YES">
+      <PreActions>
+         <ExecutionAction
+            ActionType = "Xcode.IDEStandardExecutionActionsCore.ExecutionActionType.ShellScriptAction">
+            <ActionContent
+               title = "Set Build Number"
+               scriptText = "&quot;${SRCROOT}/scripts/set-local-build-number.sh&quot; &gt; &quot;${TMPDIR:-/tmp}/trio-set-local-build-number.log&quot; 2&gt;&amp;1 || true&#10;"
+               shellToInvoke = "/bin/bash">
+               <EnvironmentBuildable>
+                  <BuildableReference
+                     BuildableIdentifier = "primary"
+                     BlueprintIdentifier = "388E595725AD948C0019842D"
+                     BuildableName = "Trio.app"
+                     BlueprintName = "Trio"
+                     ReferencedContainer = "container:Trio.xcodeproj">
+                  </BuildableReference>
+               </EnvironmentBuildable>
+            </ActionContent>
+         </ExecutionAction>
+      </PreActions>
    </ArchiveAction>
 </Scheme>
