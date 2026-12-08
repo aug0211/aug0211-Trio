@@ -20,7 +20,10 @@ TRIO_APP_GROUP_ID = group.org.nightscout.$(DEVELOPMENT_TEAM).trio.trio-app-group
 // The developers set the version numbers, please leave them alone
 APP_VERSION = 1.0.2
 APP_DEV_VERSION = 1.0.2.118
-APP_BUILD_NUMBER = 1
+// Build number for archives made in Xcode on a Mac. GitHub builds ignore this and
+// use the latest TestFlight build + 1. Before uploading from Xcode, set this higher
+// than the latest build in TestFlight.
+APP_BUILD_NUMBER = 18
 COPYRIGHT_NOTICE =
 
 // Suppress the development-branch startup confirmation in this personal fork.
