@@ -368,7 +368,9 @@ final class DexcomShareFallback {
                 let all = (glucose ?? []).filter(\.isStateValid).sorted { $0.startDate < $1.startDate }
                 let futureCount = all.filter { $0.startDate > latestAllowed }.count
                 if futureCount > 0 {
-                    self.log("share ignoring \(futureCount) readings dated more than \(Int(Self.futureTolerance)) s in the future")
+                    self.log(
+                        "share ignoring \(futureCount) readings dated more than \(Int(Self.futureTolerance)) s in the future"
+                    )
                 }
 
                 let samples = all.filter { $0.startDate <= latestAllowed }.map {

@@ -103,14 +103,16 @@ enum DexcomShareLogin {
                 return String(localized: "Dexcom Share did not accept this username and password.")
             }
             if errorCode.contains("MaxAttempts") {
-                return String(localized: "Too many sign-in attempts. Dexcom Share has locked the account for a while; try again later.")
+                return String(
+                    localized: "Too many sign-in attempts. Dexcom Share has locked the account for a while; try again later."
+                )
             }
             return String(localized: "Dexcom Share refused the sign-in (\(errorCode)).")
         case .httpError:
             return String(localized: "Could not reach Dexcom Share. Check the internet connection and the server.")
-        case .fetchError,
-             .dataError,
-             .dateError:
+        case .dataError,
+             .dateError,
+             .fetchError:
             return String(localized: "Signed in, but Dexcom Share's reply could not be read.")
         }
     }
