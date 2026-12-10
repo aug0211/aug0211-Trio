@@ -1,3 +1,4 @@
+import G6SensorKit
 import LoopKitUI
 import SwiftUI
 import Swinject
@@ -90,6 +91,18 @@ extension CGMSettings {
                             label: { Text("Libre Calibrations") }
                         )
                     }.listRowBackground(Color.chart)
+                }
+
+                if state.cgmCurrent.type == .plugin, state.cgmCurrent.id == G6SensorKit.G6CGMManager.pluginIdentifier {
+                    Section {
+                        NavigationLink(
+                            destination: DexcomShareFallbackView(),
+                            label: { Text("Dexcom Share Fallback") }
+                        )
+                    } footer: {
+                        Text("With the Dexcom app running alongside Trio, recovers readings Bluetooth misses from Dexcom Share.")
+                    }
+                    .listRowBackground(Color.chart)
                 }
 
                 if state.cgmCurrent.type == .plugin,

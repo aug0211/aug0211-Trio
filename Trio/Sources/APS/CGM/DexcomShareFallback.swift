@@ -10,8 +10,8 @@ import UIKit
 /// In passive mode, G6SensorKit reads the transmitter alongside the Dexcom app, which also
 /// uploads every reading to Dexcom Share. When Bluetooth misses a reading, Share usually has it
 /// within 15 seconds. G6SensorKit has no Share client, so this class talks to Share itself, with
-/// the login saved in the keychain by the earlier G6 plugin (CGMBLEKit) or by Trio's Dexcom Share
-/// CGM option. It does two things:
+/// the login from `DexcomShareLogin` (set in Settings > CGM > Dexcom Share Fallback, or saved
+/// earlier by the CGMBLEKit G6 plugin or Trio's Dexcom Share CGM option). It does two things:
 ///
 /// 1. **Fills gaps.** On Trio's fetch timer, if the newest stored reading is more than 4.5 minutes
 ///    old, it fetches the last 30 minutes from Share. CGMBLEKit did this itself.
@@ -62,9 +62,6 @@ final class DexcomShareFallback {
     /// the loop can take over theirs.
     private static let holdAfterStore: TimeInterval = 5
 
-    /// The keychain label ShareClient saves the Dexcom Share login under.
-    private static let shareCredentialsLabel = "DexcomShare2"
-
     private weak var source: PluginSource?
     private let processQueue: DispatchQueue
     private let glucoseStorage: GlucoseStorage
@@ -78,7 +75,7 @@ final class DexcomShareFallback {
     /// cycle asks Share once, not once per connection.
     private var lastRetriedReading: Date?
     private var shareClient: ShareClient?
-    private var shareClientKey: String?
+    private var shareClientCredentials: KeychainManager.InternetCredentials?
     private var loggedMissingLogin = false
     private var connectionObserver: NSObjectProtocol?
 
@@ -121,32 +118,28 @@ final class DexcomShareFallback {
         return manager
     }
 
-    /// The Share client for the saved login, or nil when there is none. Kept while the login is
-    /// unchanged, so its session token is reused.
+    /// The Share client for the saved login (Settings > CGM > Dexcom Share Fallback), or nil when
+    /// there is none. Kept while the login is unchanged, so its session token is reused; any change,
+    /// including a new password, starts a new one.
     private func currentShareClient() -> ShareClient? {
-        let keychain = KeychainManager()
-        let credentials = (try? keychain.getInternetCredentials(label: Self.shareCredentialsLabel))
-            ?? URL(string: KnownShareServers.US.rawValue).flatMap { try? keychain.getInternetCredentials(url: $0) }
-
-        guard let credentials = credentials else {
+        guard let credentials = DexcomShareLogin.load() else {
             if !loggedMissingLogin {
                 loggedMissingLogin = true
-                log("share: no Dexcom Share login saved; Share fallback is off")
+                log("share: no Dexcom Share login saved (Settings > CGM > Dexcom Share Fallback); Share fallback is off")
             }
             shareClient = nil
-            shareClientKey = nil
+            shareClientCredentials = nil
             return nil
         }
         loggedMissingLogin = false
 
-        let key = "\(credentials.username)|\(credentials.url.absoluteString)"
-        if key != shareClientKey || shareClient == nil {
+        if credentials != shareClientCredentials || shareClient == nil {
             shareClient = ShareClient(
                 username: credentials.username,
                 password: credentials.password,
                 shareServer: credentials.url.absoluteString
             )
-            shareClientKey = key
+            shareClientCredentials = credentials
         }
         return shareClient
     }
