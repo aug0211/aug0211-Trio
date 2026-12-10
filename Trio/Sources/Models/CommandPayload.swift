@@ -28,12 +28,26 @@ struct CommandPayload: Decodable, Sendable {
     var profile: CompactTherapyProfile?
     var scheduledSwitches: [ScheduledProfileSwitch]?
     var returnNotification: ReturnNotificationInfo?
+    /// The Apple Watch that sent the command, when a watch did: Trio replies to it as well as to
+    /// `returnNotification`, so the watch learns the result even away from its iPhone.
+    var watchReturnNotification: ReturnNotificationInfo?
     /// Newest Nightscout `_id` among the treatments the sender had fetched when it sent the command.
     var knownThroughId: String?
 
     /// Nightscout `id` of the meal root or of one of its carb equivalents.
     var mealHandle: UUID? {
         mealId.flatMap(UUID.init(uuidString:))
+    }
+
+    /// Where replies go: the sender's iPhone and the watch that sent the command, each once.
+    var replyAddresses: [ReturnNotificationInfo] {
+        var addresses: [ReturnNotificationInfo] = []
+        for address in [returnNotification, watchReturnNotification].compactMap({ $0 })
+            where !address.deviceToken.isEmpty && !addresses.contains(where: { $0.deviceToken == address.deviceToken })
+        {
+            addresses.append(address)
+        }
+        return addresses
     }
 
     struct ReturnNotificationInfo: Decodable, Sendable {
@@ -74,6 +88,7 @@ struct CommandPayload: Decodable, Sendable {
         case profile
         case scheduledSwitches = "scheduled_switches"
         case returnNotification = "return_notification"
+        case watchReturnNotification = "watch_return_notification"
         case knownThroughId = "known_through_id"
     }
 

@@ -12,16 +12,14 @@ extension TrioRemoteControl {
         if let payload = payload {
             note += " Details: \(payload.humanReadableDescription())"
 
-            if let returnInfo = payload.returnNotification {
-                await RemoteNotificationResponseManager.shared.sendResponseNotification(
-                    to: returnInfo,
-                    commandType: payload.commandType,
-                    success: false,
-                    message: errorMessage,
-                    ack: ack,
-                    commandId: payload.commandId
-                )
-            }
+            await RemoteNotificationResponseManager.shared.sendResponseNotification(
+                to: payload.replyAddresses,
+                commandType: payload.commandType,
+                success: false,
+                message: errorMessage,
+                ack: ack,
+                commandId: payload.commandId
+            )
         }
         warning(.remote, logMessage ?? note)
         await nightscoutManager.uploadNoteTreatment(note: note)
@@ -35,15 +33,13 @@ extension TrioRemoteControl {
     ) async {
         info(.remote, message)
 
-        if let returnInfo = payload.returnNotification {
-            await RemoteNotificationResponseManager.shared.sendResponseNotification(
-                to: returnInfo,
-                commandType: payload.commandType,
-                success: true,
-                message: customNotificationMessage ?? "Command successful",
-                ack: ack,
-                commandId: payload.commandId
-            )
-        }
+        await RemoteNotificationResponseManager.shared.sendResponseNotification(
+            to: payload.replyAddresses,
+            commandType: payload.commandType,
+            success: true,
+            message: customNotificationMessage ?? "Command successful",
+            ack: ack,
+            commandId: payload.commandId
+        )
     }
 }

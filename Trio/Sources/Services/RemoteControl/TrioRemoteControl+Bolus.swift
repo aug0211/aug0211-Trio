@@ -35,15 +35,13 @@ extension TrioRemoteControl {
     func enactRemoteBolus(_ payload: CommandPayload, bolusAmount: Decimal, carbsStored: Bool = false) async {
         debug(.remote, "Enacting remote bolus of \(bolusAmount) U")
 
-        if let returnInfo = payload.returnNotification {
-            await RemoteNotificationResponseManager.shared.sendResponseNotification(
-                to: returnInfo,
-                commandType: payload.commandType,
-                success: true,
-                message: "Initiating bolus...",
-                commandId: payload.commandId
-            )
-        }
+        await RemoteNotificationResponseManager.shared.sendResponseNotification(
+            to: payload.replyAddresses,
+            commandType: payload.commandType,
+            success: true,
+            message: "Initiating bolus...",
+            commandId: payload.commandId
+        )
 
         let pending = RemoteTreatmentGuard.InFlightBolus(
             date: Date(),

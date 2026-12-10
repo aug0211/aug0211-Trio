@@ -115,6 +115,35 @@ import Testing
         #expect(json?["command_id"] as? String == "cmd")
     }
 
+    @Test("A command from a watch is answered on the iPhone and on the watch, each once") func testReplyAddresses() throws {
+        func address(_ token: String, _ bundle: String) -> String {
+            #"{"production_environment":true,"device_token":"\#(token)","bundle_id":"\#(bundle)","team_id":"T","key_id":"K","apns_key":"P"}"#
+        }
+        let both = try decode("""
+        {"user":"caregiver","command_type":"bolus","timestamp":1700000000,"bolus_amount":1,
+         "return_notification":\(address("phone", "com.x.LoopFollow")),
+         "watch_return_notification":\(address("watch", "com.x.LoopFollow.watchkitapp"))}
+        """)
+        #expect(both.replyAddresses.map(\.deviceToken) == ["phone", "watch"])
+        #expect(both.replyAddresses.last?.bundleId == "com.x.LoopFollow.watchkitapp")
+
+        let phoneOnly = try decode("""
+        {"user":"caregiver","command_type":"bolus","timestamp":1700000000,"bolus_amount":1,
+         "return_notification":\(address("phone", "com.x.LoopFollow"))}
+        """)
+        #expect(phoneOnly.replyAddresses.map(\.deviceToken) == ["phone"])
+
+        let sameToken = try decode("""
+        {"user":"caregiver","command_type":"bolus","timestamp":1700000000,"bolus_amount":1,
+         "return_notification":\(address("phone", "com.x.LoopFollow")),
+         "watch_return_notification":\(address("phone", "com.x.LoopFollow"))}
+        """)
+        #expect(sameToken.replyAddresses.count == 1)
+
+        let none = try decode(#"{"user":"caregiver","command_type":"bolus","timestamp":1700000000,"bolus_amount":1}"#)
+        #expect(none.replyAddresses.isEmpty)
+    }
+
     @Test("Result raw values match the wire protocol") func testResultRawValues() {
         #expect(RemoteCommandAck.Result.deleted.rawValue == "deleted")
         #expect(RemoteCommandAck.Result.updated.rawValue == "updated")

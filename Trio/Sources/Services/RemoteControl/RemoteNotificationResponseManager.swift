@@ -60,17 +60,19 @@ class RemoteNotificationResponseManager {
         let body: String
     }
 
+    /// Sends the same reply to every address: the sender's iPhone and, for a command a watch
+    /// sent, that watch. While the two are together the watch shows a reply identical to the
+    /// iPhone's only once.
     func sendResponseNotification(
-        to returnInfo: CommandPayload.ReturnNotificationInfo?,
+        to returnInfos: [CommandPayload.ReturnNotificationInfo],
         commandType: TrioRemoteControl.CommandType,
         success: Bool,
         message: String,
         ack: RemoteCommandAck? = nil,
         commandId: String? = nil
     ) async {
-        guard let returnInfo = returnInfo,
-              !returnInfo.deviceToken.isEmpty
-        else {
+        let addresses = returnInfos.filter { !$0.deviceToken.isEmpty }
+        guard !addresses.isEmpty else {
             debug(.remote, "Response notification skipped: no return info")
             return
         }
@@ -90,11 +92,13 @@ class RemoteNotificationResponseManager {
             result: ack?.result.rawValue
         )
 
-        await sendPushNotification(
-            payload: payload,
-            to: returnInfo.deviceToken,
-            using: returnInfo
-        )
+        for returnInfo in addresses {
+            await sendPushNotification(
+                payload: payload,
+                to: returnInfo.deviceToken,
+                using: returnInfo
+            )
+        }
     }
 
     private func sendPushNotification(
