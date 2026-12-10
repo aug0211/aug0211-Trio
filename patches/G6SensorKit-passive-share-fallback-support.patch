@@ -1,3 +1,70 @@
+diff --git a/G6SensorKit/Sources/G6SensorCore/Session/PassiveMessageHandler.swift b/G6SensorKit/Sources/G6SensorCore/Session/PassiveMessageHandler.swift
+index 72abca4..38268f1 100644
+--- a/G6SensorKit/Sources/G6SensorCore/Session/PassiveMessageHandler.swift
++++ b/G6SensorKit/Sources/G6SensorCore/Session/PassiveMessageHandler.swift
+@@ -248,17 +248,19 @@ final class PassiveMessageHandler {
+                 "Backfill acknowledged \(ack.bufferLength) bytes but no frames were observed"))]
+         }
+ 
+-        let complete = buffer.count == Int(ack.bufferLength)
+-
+-        if complete {
+-            guard ack.bufferCRC == buffer.crc16 else {
+-                return [.error(.observationError(
+-                    "Backfill expected CRC \(String(format: "%04x", ack.bufferCRC)), but was \(String(format: "%04x", buffer.crc16))"))]
+-            }
+-        } else {
+-            // The CRC covers the whole buffer, so it cannot check a prefix.
+-            log.default("Observed backfill incomplete: %{public}@ of %{public}@ bytes; delivering what arrived",
++        // As in CGMBLEKit: only a complete buffer whose CRC matches is decoded. The CRC covers the
++        // whole buffer, so nothing can check a prefix, and an unchecked prefix can decode to
++        // garbage readings.
++        guard buffer.count == Int(ack.bufferLength) else {
++            log.default("Observed backfill incomplete: %{public}@ of %{public}@ bytes; dropping it",
+                         String(buffer.count), String(ack.bufferLength))
++            return [.error(.observationError(
++                "Backfill expected \(ack.bufferLength) bytes, but \(buffer.count) were observed; dropping it"))]
++        }
++
++        guard ack.bufferCRC == buffer.crc16 else {
++            return [.error(.observationError(
++                "Backfill expected CRC \(String(format: "%04x", ack.bufferCRC)), but was \(String(format: "%04x", buffer.crc16))"))]
+         }
+ 
+         guard let timeMessage = lastTimeMessage, let activationDate = activationDate else {
+@@ -274,18 +276,22 @@ final class PassiveMessageHandler {
+             return []
+         }
+ 
+-        guard glucose.first!.glucoseMessage.timestamp <= glucose.last!.glucoseMessage.timestamp else {
+-            return [.error(.observationError(
+-                "Backfill timestamps out of order: \(glucose.first!.glucoseMessage.timestamp) - \(glucose.last!.glucoseMessage.timestamp)"))]
++        // As in CGMBLEKit: the readings must span exactly the window the acknowledgement
++        // announces, in order. Some transmitters' observed buffers pass the CRC yet decode to
++        // readings with impossible timestamps (decades away) and values at the 400 clamp; this
++        // is what catches them. Every reading is also checked to lie inside the window.
++        let first = glucose.first!.glucoseMessage.timestamp
++        let last = glucose.last!.glucoseMessage.timestamp
++        let insideWindow = glucose.allSatisfy {
++            ($0.glucoseMessage.timestamp >= ack.startTime) && ($0.glucoseMessage.timestamp <= ack.endTime)
+         }
+-
+-        var events: [PassiveEvent] = [.backfill(glucose)]
+-
+-        if !complete {
+-            events.append(.error(.observationError(
+-                "Backfill delivered \(glucose.count) readings but was incomplete")))
++        guard first == ack.startTime, last == ack.endTime, first <= last, insideWindow else {
++            log.error("Backfill time interval not reflected in glucose: %{public}@ - %{public}@, buffer: %{public}@ - %{public}@; dropping it",
++                      String(ack.startTime), String(ack.endTime), String(first), String(last))
++            return [.error(.observationError(
++                "Backfill time interval not reflected in glucose: \(ack.startTime) - \(ack.endTime), buffer: \(first) - \(last)"))]
+         }
+ 
+-        return events
++        return [.backfill(glucose)]
+     }
+ }
 diff --git a/G6SensorKit/Sources/G6SensorCore/Session/PassiveTransmitterSession.swift b/G6SensorKit/Sources/G6SensorCore/Session/PassiveTransmitterSession.swift
 index 4ec08ff..754e289 100644
 --- a/G6SensorKit/Sources/G6SensorCore/Session/PassiveTransmitterSession.swift
@@ -159,3 +226,50 @@ index ef56657..b9b29f1 100644
          if stayConnected {
              scanAfterDelay()
          }
+diff --git a/G6SensorKit/Tests/G6SensorCoreTests/PassiveMessageHandlerTests.swift b/G6SensorKit/Tests/G6SensorCoreTests/PassiveMessageHandlerTests.swift
+index 6ef023d..78eb2bc 100644
+--- a/G6SensorKit/Tests/G6SensorCoreTests/PassiveMessageHandlerTests.swift
++++ b/G6SensorKit/Tests/G6SensorCoreTests/PassiveMessageHandlerTests.swift
+@@ -287,20 +287,34 @@ class PassiveMessageHandlerTests: XCTestCase {
+         }
+     }
+ 
+-    func testPartialBackfillDeliversPrefixWithError() {
++    func testPartialBackfillIsDropped() {
+         let handler = primedHandler()
+-        // Two of the three frames; the buffer is a valid prefix.
++        // Two of the three frames: the CRC cannot check a prefix, so nothing is delivered.
+         handler.handleBackfill(backfillFrames[0])
+         handler.handleBackfill(backfillFrames[1])
+         let events = handler.handleControl(backfillAck, at: now)
+ 
+-        guard case .backfill(let readings) = events.first else {
+-            return XCTFail("Expected backfill, got \(events)")
++        guard case .error = events.first, events.count == 1 else {
++            return XCTFail("Expected a single error, got \(events)")
+         }
+-        // Each full frame carries two 8-byte sub-messages past the header.
+-        XCTAssertEqual(4, readings.count)
+-        guard case .error = events.last, events.count == 2 else {
+-            return XCTFail("Expected a trailing incompleteness error, got \(events)")
++    }
++
++    func testBackfillOutsideTheAnnouncedWindowIsDropped() {
++        let handler = primedHandler()
++        for frame in backfillFrames {
++            handler.handleBackfill(frame)
++        }
++
++        // Same ack, but announcing a window that starts a second later than the first reading
++        // (message CRC recomputed so the ack itself still parses).
++        var bytes = [UInt8](backfillAck)
++        bytes[4] = bytes[4] &+ 1
++        let shifted = Data(bytes[0..<18]).appendingCRC()
++
++        let events = handler.handleControl(shifted, at: now)
++
++        guard case .error = events.first, events.count == 1 else {
++            return XCTFail("Expected a single error, got \(events)")
+         }
+     }
+ 
