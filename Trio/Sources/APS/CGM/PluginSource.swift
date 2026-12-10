@@ -30,6 +30,9 @@ final class PluginSource: GlucoseSource {
     /// CGM readings dated further ahead of the phone's clock than this are dropped.
     fileprivate static let futureReadingTolerance: TimeInterval = 5 * 60
 
+    /// CGM readings older than this are dropped. Real backfill reaches back hours, not a day.
+    fileprivate static let oldestReadingAge: TimeInterval = 24 * 60 * 60
+
     var cgmHasValidSensorSession: Bool = false
 
     init(glucoseStorage: GlucoseStorage, glucoseManager: FetchGlucoseManager, deviceLogStore: DeviceLogStore) {
@@ -279,22 +282,26 @@ extension PluginSource: CGMManagerDelegate {
         case let .newData(allValues):
             // A reading dated in the future would become the newest stored reading, and every real
             // reading after it would count as history: no new loops, and the future one shown as
-            // current. Such readings are garbage (seen from G6SensorKit backfill, dated decades
-            // ahead), so they are dropped here, for every CGM.
-            let latestAllowed = Date().addingTimeInterval(Self.futureReadingTolerance)
-            let values = allValues.filter { $0.date <= latestAllowed }
+            // current. Readings dated more than a day ago are never real backfill either, and would
+            // still be stored and uploaded to Nightscout. Both are garbage (seen from G6SensorKit
+            // backfill, dated decades away), so they are dropped here, for every CGM.
+            let now = Date()
+            let latestAllowed = now.addingTimeInterval(Self.futureReadingTolerance)
+            let earliestAllowed = now.addingTimeInterval(-Self.oldestReadingAge)
+            let isPlausible: (NewGlucoseSample) -> Bool = { $0.date <= latestAllowed && $0.date >= earliestAllowed }
+            let values = allValues.filter(isPlausible)
             if values.count < allValues.count {
-                let dropped = allValues.filter { $0.date > latestAllowed }
+                let dropped = allValues.filter { !isPlausible($0) }
                 let description = dropped.map {
                     "\(Int($0.quantity.doubleValue(for: .milligramsPerDeciliter))) mg/dL at \($0.date)"
                 }.joined(separator: ", ")
-                warning(.cgm, "Dropped \(dropped.count) CGM readings dated in the future: \(description)")
+                warning(.cgm, "Dropped \(dropped.count) CGM readings with impossible dates: \(description)")
                 if let cgmManager = cgmManager {
                     deviceLogStore.log(
                         managerIdentifier: cgmManager.pluginIdentifier,
                         deviceIdentifier: nil,
                         type: .error,
-                        message: "Dropped \(dropped.count) readings dated in the future: \(description)"
+                        message: "Dropped \(dropped.count) readings with impossible dates: \(description)"
                     )
                 }
             }
