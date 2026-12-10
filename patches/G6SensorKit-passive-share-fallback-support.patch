@@ -1,0 +1,161 @@
+diff --git a/G6SensorKit/Sources/G6SensorCore/Session/PassiveTransmitterSession.swift b/G6SensorKit/Sources/G6SensorCore/Session/PassiveTransmitterSession.swift
+index 4ec08ff..754e289 100644
+--- a/G6SensorKit/Sources/G6SensorCore/Session/PassiveTransmitterSession.swift
++++ b/G6SensorKit/Sources/G6SensorCore/Session/PassiveTransmitterSession.swift
+@@ -38,6 +38,19 @@ import os.log
+ 
+ public final class PassiveTransmitterSession: TransmitterSessioning {
+ 
++    /// Posted when a connection to the transmitter ends, after the readings it
++    /// delivered have been passed to the delegate. A host can use it to look
++    /// for a missed reading elsewhere (Dexcom Share) right away, instead of
++    /// waiting five minutes for the next connection.
++    ///
++    /// `userInfo[connectionDidEndReceivedGlucoseKey]` (Bool) is true when the
++    /// connection delivered a glucose frame. `userInfo[connectionDidEndSessionKey]`
++    /// (String) labels the connection for logs, such as "C12". Posted on a
++    /// private queue; hop off it quickly.
++    public static let connectionDidEndNotification = Notification.Name("org.nightscout.G6SensorKit.PassiveConnectionDidEnd")
++    public static let connectionDidEndReceivedGlucoseKey = "receivedGlucose"
++    public static let connectionDidEndSessionKey = "session"
++
+     /// The ID of the transmitter to connect to
+     public var ID: String {
+         return id.id
+@@ -65,6 +78,15 @@ public final class PassiveTransmitterSession: TransmitterSessioning {
+ 
+     private let controlSubscription = Locked(ControlSubscription())
+ 
++    /// The live connection, for `connectionDidEndNotification`.
++    private struct ConnectionRecord {
++        var number = 0
++        var isOpen = false
++        var receivedGlucose = false
++    }
++
++    private let connectionRecord = Locked(ConnectionRecord())
++
+     /// Ask the transmitter's version once (see the header). The manager sets
+     /// it while the lifetime is unknown; a reply clears it.
+     public var needsVersionRead: Bool {
+@@ -87,10 +109,11 @@ public final class PassiveTransmitterSession: TransmitterSessioning {
+         connection.delegate = self
+     }
+ 
+-    /// Starts (or resumes) looking for the transmitter. Idempotent.
++    /// Starts (or resumes) looking for the transmitter. Idempotent: the host
++    /// calls this about once a minute, so it leaves a pending connection alone.
+     public func start() {
+         connection.stayConnected = true
+-        connection.scanForPeripheral()
++        connection.resumeScanning()
+     }
+ 
+     /// Stops the reconnect loop and drops any live connection.
+@@ -174,6 +197,12 @@ extension PassiveTransmitterSession: TransmitterConnectionDelegate {
+             self.delegate?.transmitterSessionDidConnect(self)
+         }
+ 
++        connectionRecord.mutate { record in
++            record.number += 1
++            record.isOpen = true
++            record.receivedGlucose = false
++        }
++
+         controlSubscription.value = ControlSubscription(peripheralManager: peripheralManager)
+ 
+         peripheralManager.perform { (peripheral) in
+@@ -267,10 +296,34 @@ extension PassiveTransmitterSession: TransmitterConnectionDelegate {
+             return false
+         }
+         if sawGlucose {
++            connectionRecord.mutate { $0.receivedGlucose = true }
+             readVersionIfNeeded()
+         }
+     }
+ 
++    func transmitterConnectionDidDisconnect(_ connection: TransmitterConnection) {
++        var ended: ConnectionRecord?
++        connectionRecord.mutate { record in
++            guard record.isOpen else { return }
++            ended = record
++            record.isOpen = false
++        }
++        guard let ended = ended else { return }
++
++        // After the events already queued, so the host has the connection's
++        // readings before it hears that the connection ended.
++        delegateQueue.async {
++            NotificationCenter.default.post(
++                name: Self.connectionDidEndNotification,
++                object: self,
++                userInfo: [
++                    Self.connectionDidEndSessionKey: "C\(ended.number)",
++                    Self.connectionDidEndReceivedGlucoseKey: ended.receivedGlucose,
++                ]
++            )
++        }
++    }
++
+     /// The one write of a passive session: after a glucose frame, so the
+     /// other client has had its reading and the link is the encrypted one
+     /// its bonded login set up. The reply also reaches the other client,
+diff --git a/G6SensorKit/Sources/G6SensorCore/Transport/TransmitterConnection.swift b/G6SensorKit/Sources/G6SensorCore/Transport/TransmitterConnection.swift
+index ef56657..b9b29f1 100644
+--- a/G6SensorKit/Sources/G6SensorCore/Transport/TransmitterConnection.swift
++++ b/G6SensorKit/Sources/G6SensorCore/Transport/TransmitterConnection.swift
+@@ -62,6 +62,14 @@ protocol TransmitterConnectionDelegate: AnyObject {
+     /// Unsolicited data on the authentication characteristic. Only passive
+     /// sessions listen to this, to observe another client authenticating.
+     func transmitterConnection(_ connection: TransmitterConnection, didReceiveAuthenticationResponse response: Data)
++
++    /// The link to the peripheral dropped, for any reason. Called on the
++    /// connection's queue, before the reconnect loop schedules the next scan.
++    func transmitterConnectionDidDisconnect(_ connection: TransmitterConnection)
++}
++
++extension TransmitterConnectionDelegate {
++    func transmitterConnectionDidDisconnect(_ connection: TransmitterConnection) {}
+ }
+ 
+ 
+@@ -160,6 +168,30 @@ class TransmitterConnection: NSObject {
+         }
+     }
+ 
++    /// Re-arms the connection for a caller that runs periodically (the host's
++    /// fetch timer, about once a minute while the app is awake).
++    ///
++    /// Unlike `scanForPeripheral()`, it does not ask CoreBluetooth to connect
++    /// again while a connection is already pending. A pending connect never
++    /// times out, so a second `connect()` adds nothing while the link is down,
++    /// and if it lands in the instant the link comes up, CoreBluetooth reports
++    /// a second `didConnect` and the session sets itself up a second time in
++    /// the middle of the other client's exchange. The state check and the
++    /// decision happen in one `managerQueue` block, so a `didConnect` cannot
++    /// land between them.
++    func resumeScanning() {
++        dispatchPrecondition(condition: .notOnQueue(managerQueue))
++
++        managerQueue.sync {
++            if case .connecting = self.peripheral?.state ?? .disconnected {
++                self.log.debug("Connection already pending; not connecting again")
++                return
++            }
++
++            self.managerQueue_scanForPeripheral()
++        }
++    }
++
+     func disconnect() {
+         dispatchPrecondition(condition: .notOnQueue(managerQueue))
+ 
+@@ -318,6 +350,8 @@ extension TransmitterConnection: CBCentralManagerDelegate {
+             }
+         }
+ 
++        delegate?.transmitterConnectionDidDisconnect(self)
++
+         if stayConnected {
+             scanAfterDelay()
+         }

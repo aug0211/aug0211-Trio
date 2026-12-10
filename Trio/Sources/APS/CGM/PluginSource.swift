@@ -24,7 +24,7 @@ final class PluginSource: GlucoseSource {
         didSet { publishCGMStatus() }
     }
 
-    /// Recovers Dexcom G5/G6 readings that Bluetooth missed, from Dexcom Share.
+    /// Recovers Dexcom G6 readings that Bluetooth missed, from Dexcom Share.
     private var shareFallback: DexcomShareFallback?
 
     var cgmHasValidSensorSession: Bool = false
@@ -84,12 +84,14 @@ final class PluginSource: GlucoseSource {
             guard let self = self else { return }
             self.processQueue.async {
                 guard let cgmManager = self.cgmManager else { return }
-                cgmManager.fetchNewDataIfNeeded { [weak self] result in
-                    // The timer's publisher still completes with no values, so it can never race
-                    // a Bluetooth reading. Dexcom Share readings that the G5/G6 plugin returns here
-                    // are stored by `DexcomShareFallback` instead.
+                cgmManager.fetchNewDataIfNeeded { [weak self] _ in
+                    // Ignore values returned from fetchNewDataIfNeeded since
+                    // these come from share client and cause a race condition
+                    // that causes the promise to complete before a CGM value
+                    // has a chance to return. Dexcom G6 gaps are filled from
+                    // Dexcom Share by `DexcomShareFallback` instead.
                     promise(.success([]))
-                    self?.shareFallback?.storeFetchResult(result, from: cgmManager)
+                    self?.shareFallback?.fetchIfStale()
                 }
             }
         }
@@ -204,16 +206,10 @@ extension PluginSource: CGMManagerDelegate {
         }
     }
 
-    func startDateToFilterNewData(for manager: CGMManager) -> Date? {
+    func startDateToFilterNewData(for _: CGMManager) -> Date? {
         dispatchPrecondition(condition: .onQueue(processQueue))
 
-        let lastGlucoseDate = glucoseStorage.lastGlucoseDate()
-
-        if DexcomShareFallback.isShareInsideG5G6(manager, cgmManager: cgmManager), let lastGlucoseDate = lastGlucoseDate {
-            return DexcomShareFallback.earliestShareReadingToAccept(lastGlucoseDate: lastGlucoseDate)
-        }
-
-        return lastGlucoseDate
+        return glucoseStorage.lastGlucoseDate()
     }
 
     func cgmManagerDidUpdateState(_ cgmManager: CGMManager) {

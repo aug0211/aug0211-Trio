@@ -40,7 +40,7 @@ if ! command -v git >/dev/null 2>&1; then
     exit 0
 fi
 
-# Prints the top-level folders a patch changes, e.g. CGMBLEKit.
+# Prints the top-level folders a patch changes, e.g. G6SensorKit.
 patch_dirs() {
     sed -n 's|^diff --git a/\([^/]*\)/.*|\1|p' "$1" | sort -u
 }
