@@ -27,6 +27,9 @@ final class PluginSource: GlucoseSource {
     /// Recovers Dexcom G6 readings that Bluetooth missed, from Dexcom Share.
     private var shareFallback: DexcomShareFallback?
 
+    /// CGM readings dated further ahead of the phone's clock than this are dropped.
+    fileprivate static let futureReadingTolerance: TimeInterval = 5 * 60
+
     var cgmHasValidSensorSession: Bool = false
 
     init(glucoseStorage: GlucoseStorage, glucoseManager: FetchGlucoseManager, deviceLogStore: DeviceLogStore) {
@@ -273,7 +276,28 @@ extension PluginSource: CGMManagerDelegate {
         }
 
         switch readingResult {
-        case let .newData(values):
+        case let .newData(allValues):
+            // A reading dated in the future would become the newest stored reading, and every real
+            // reading after it would count as history: no new loops, and the future one shown as
+            // current. Such readings are garbage (seen from G6SensorKit backfill, dated decades
+            // ahead), so they are dropped here, for every CGM.
+            let latestAllowed = Date().addingTimeInterval(Self.futureReadingTolerance)
+            let values = allValues.filter { $0.date <= latestAllowed }
+            if values.count < allValues.count {
+                let dropped = allValues.filter { $0.date > latestAllowed }
+                let description = dropped.map {
+                    "\(Int($0.quantity.doubleValue(for: .milligramsPerDeciliter))) mg/dL at \($0.date)"
+                }.joined(separator: ", ")
+                warning(.cgm, "Dropped \(dropped.count) CGM readings dated in the future: \(description)")
+                if let cgmManager = cgmManager {
+                    deviceLogStore.log(
+                        managerIdentifier: cgmManager.pluginIdentifier,
+                        deviceIdentifier: nil,
+                        type: .error,
+                        message: "Dropped \(dropped.count) readings dated in the future: \(description)"
+                    )
+                }
+            }
 
             var sensorActivatedAt: Date?
             var sensorStartDate: Date?
