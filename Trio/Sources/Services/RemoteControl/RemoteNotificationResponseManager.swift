@@ -45,6 +45,14 @@ class RemoteNotificationResponseManager {
     struct APSPayload: Encodable {
         let alert: Alert
         let sound: String = "default"
+        /// Lets the sender's notification service extension handle the reply while the sender app is not running.
+        let mutableContent: Int = 1
+
+        enum CodingKeys: String, CodingKey {
+            case alert
+            case sound
+            case mutableContent = "mutable-content"
+        }
     }
 
     struct Alert: Encodable {
@@ -57,7 +65,8 @@ class RemoteNotificationResponseManager {
         commandType: TrioRemoteControl.CommandType,
         success: Bool,
         message: String,
-        ack: RemoteCommandAck? = nil
+        ack: RemoteCommandAck? = nil,
+        commandId: String? = nil
     ) async {
         guard let returnInfo = returnInfo,
               !returnInfo.deviceToken.isEmpty
@@ -76,7 +85,7 @@ class RemoteNotificationResponseManager {
             commandStatus: success ? "success" : "failed",
             commandType: commandType.rawValue,
             timestamp: Date().timeIntervalSince1970,
-            commandId: ack?.commandId,
+            commandId: ack?.commandId ?? commandId,
             mealId: ack?.mealId,
             result: ack?.result.rawValue
         )

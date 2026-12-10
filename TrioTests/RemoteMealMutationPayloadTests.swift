@@ -97,6 +97,24 @@ import Testing
         #expect(json?["result"] == nil)
     }
 
+    @Test("Reply is mutable so the sender's notification service extension can handle it") func testReplyIsMutable() throws {
+        let payload = RemoteNotificationResponseManager.NotificationPayload(
+            aps: .init(alert: .init(title: "t", body: "b")),
+            commandStatus: "success",
+            commandType: "meal",
+            timestamp: 1,
+            commandId: "cmd",
+            mealId: nil,
+            result: nil
+        )
+        let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(payload)) as? [String: Any]
+        let aps = try #require(json?["aps"] as? [String: Any])
+
+        #expect(aps["mutable-content"] as? Int == 1)
+        #expect(aps["sound"] as? String == "default")
+        #expect(json?["command_id"] as? String == "cmd")
+    }
+
     @Test("Result raw values match the wire protocol") func testResultRawValues() {
         #expect(RemoteCommandAck.Result.deleted.rawValue == "deleted")
         #expect(RemoteCommandAck.Result.updated.rawValue == "updated")

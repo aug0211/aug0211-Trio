@@ -18,7 +18,8 @@ extension TrioRemoteControl {
                     commandType: payload.commandType,
                     success: false,
                     message: errorMessage,
-                    ack: ack
+                    ack: ack,
+                    commandId: payload.commandId
                 )
             }
         }
@@ -40,7 +41,8 @@ extension TrioRemoteControl {
                 commandType: payload.commandType,
                 success: true,
                 message: customNotificationMessage ?? "Command successful",
-                ack: ack
+                ack: ack,
+                commandId: payload.commandId
             )
         }
     }

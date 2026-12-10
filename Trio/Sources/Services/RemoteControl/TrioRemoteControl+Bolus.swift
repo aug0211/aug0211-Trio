@@ -40,7 +40,8 @@ extension TrioRemoteControl {
                 to: returnInfo,
                 commandType: payload.commandType,
                 success: true,
-                message: "Initiating bolus..."
+                message: "Initiating bolus...",
+                commandId: payload.commandId
             )
         }
 
