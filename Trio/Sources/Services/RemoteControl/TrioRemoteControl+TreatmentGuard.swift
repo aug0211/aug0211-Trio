@@ -42,7 +42,8 @@ extension TrioRemoteControl {
                         programmed: bolus.programmedAmount?.decimalValue ?? 0,
                         isInProgress: event.isMutable
                     ),
-                    nightscoutId: event.id.flatMap(objectIds.objectId(forLocalId:))
+                    nightscoutId: event.id.flatMap(objectIds.objectId(forLocalId:)),
+                    isAutomatic: bolus.isSMB
                 )
                 return RemoteTreatmentGuard.StoredBolus(
                     candidate: candidate,
@@ -148,8 +149,10 @@ extension TrioRemoteControl {
                 now: context.now
             )
             let decision = RemoteTreatmentGuard.evaluateBolus(requested: bolusAmount, boluses: boluses, context: context)
-            if let message = decision.rejectionMessage {
-                return message
+            if case .unknownInsulin = decision {
+                return RemoteTreatmentGuard.insulinRejectionMessage(
+                    RemoteTreatmentGuard.unknownBoluses(boluses, context: context)
+                )
             }
         }
 

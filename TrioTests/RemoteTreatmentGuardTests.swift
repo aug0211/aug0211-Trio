@@ -72,8 +72,37 @@ import Testing
         #expect(decision == .unknownInsulin(units: 0.5, notUploadedOnly: false))
         #expect(
             decision.rejectionMessage ==
-                "Command rejected: 0.5 U of insulin was delivered after the command was sent (or after the newest treatment you had seen)."
+                "Command rejected: 0.5 U of insulin was given that the sender hadn't seen. Check IOB, then send again."
         )
+    }
+
+    @Test("The rejection lists each unknown bolus and gives the actual reason") func testInsulinRejectionMessage() {
+        let utc = TimeZone(identifier: "UTC")!
+        let time: (Date) -> String = { date in
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.timeZone = utc
+            formatter.dateFormat = "h:mm a"
+            return formatter.string(from: date)
+        }
+        // Sent after both SMBs, which were uploaded after the marker: the marker is the reason, not the send time.
+        let ctx = context(sentAt: minutes(-1), knownThrough: objectId(at: minutes(-20)))
+        let smbs = [
+            Candidate(date: minutes(-12), amount: 1, nightscoutId: objectId(at: minutes(-11)), isAutomatic: true),
+            Candidate(date: minutes(-2), amount: 0.5, nightscoutId: objectId(at: minutes(-2)), isAutomatic: true),
+        ]
+        let unknown = Guard.unknownBoluses(smbs, context: ctx)
+        #expect(unknown.map { $0.reason } == [.uploadedAfterMarker, .uploadedAfterMarker])
+        #expect(
+            Guard.insulinRejectionMessage(unknown, time: time) ==
+                "Command rejected: Trio gave 1.5 U (automatic 1 U at \(time(minutes(-12))), automatic 0.5 U at \(time(minutes(-2)))) that the sender's app hadn't loaded when this bolus was started. Check IOB, then send again."
+        )
+
+        let notUploaded = Guard.unknownBoluses([bolus(1, at: minutes(-30))], context: ctx)
+        #expect(Guard.insulinRejectionMessage(notUploaded, time: time).contains("hasn't been uploaded to Nightscout yet"))
+
+        let afterSend = Guard.unknownBoluses([bolus(2, at: minutes(0), uploadedAt: minutes(-25))], context: ctx)
+        #expect(Guard.insulinRejectionMessage(afterSend, time: time).hasSuffix("2 U at \(time(minutes(0)))) after this command was sent. Check IOB, then send again."))
     }
 
     @Test("Insulin the sender had seen is allowed") func testKnownInsulinAllowed() {

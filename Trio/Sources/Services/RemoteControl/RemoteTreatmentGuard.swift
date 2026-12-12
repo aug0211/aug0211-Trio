@@ -79,12 +79,15 @@ enum RemoteTreatmentGuard {
         let nightscoutId: String?
         /// When the treatment was recorded on this device, or its date when no creation time is stored.
         let createdAt: Date
+        /// An SMB or other automatic bolus, for the rejection message.
+        let isAutomatic: Bool
 
-        init(date: Date, amount: Decimal, nightscoutId: String?, createdAt: Date? = nil) {
+        init(date: Date, amount: Decimal, nightscoutId: String?, createdAt: Date? = nil, isAutomatic: Bool = false) {
             self.date = date
             self.amount = amount
             self.nightscoutId = nightscoutId
             self.createdAt = createdAt ?? date
+            self.isAutomatic = isAutomatic
         }
     }
 
@@ -193,7 +196,7 @@ enum RemoteTreatmentGuard {
             inFlight.append(pending)
         }
 
-        candidates += inFlight.map { Candidate(date: $0.date, amount: $0.units, nightscoutId: nil) }
+        candidates += inFlight.map { Candidate(date: $0.date, amount: $0.units, nightscoutId: nil, isAutomatic: $0.isAutomatic) }
         return candidates
     }
 
@@ -227,7 +230,12 @@ enum RemoteTreatmentGuard {
         }
     }
 
-    /// A bolus dated after the send time is unknown also when it is dated after now, as when the pump clock runs ahead.
+    /// The boluses the sender didn't know about, with why. A bolus dated after the send time is unknown also when
+    /// it is dated after now, as when the pump clock runs ahead.
+    static func unknownBoluses(_ boluses: [Candidate], context: Context) -> [(candidate: Candidate, reason: Reason)] {
+        unknownCandidates(boluses, context: context, boundedByNow: false).map { (candidate: $0.0, reason: $0.1) }
+    }
+
     static func evaluateBolus(requested: Decimal, boluses: [Candidate], context: Context) -> Decision {
         let unknown = unknownCandidates(boluses, context: context, boundedByNow: false)
         let unknownUnits = unknown.reduce(Decimal(0)) { $0 + $1.0.amount }
@@ -242,6 +250,32 @@ enum RemoteTreatmentGuard {
         let unknown = unknownCandidates(carbEntries, context: context, boundedByNow: true)
         guard !unknown.isEmpty else { return .allowed }
         return .unknownCarbs(count: unknown.count, grams: unknown.reduce(Decimal(0)) { $0 + $1.0.amount })
+    }
+
+    /// A rejection naming each unknown bolus and the actual reason, for example: "Command rejected: Trio gave 1.5 U
+    /// (automatic 1 U at 9:34 PM, automatic 0.5 U at 9:44 PM) that the sender hadn't loaded when this bolus was
+    /// started. Check IOB, then send again."
+    static func insulinRejectionMessage(
+        _ unknown: [(candidate: Candidate, reason: Reason)],
+        time: (Date) -> String = { $0.formatted(date: .omitted, time: .shortened) }
+    ) -> String {
+        let total = format(unknown.reduce(Decimal(0)) { $0 + $1.candidate.amount }, scale: 2)
+        let sorted = unknown.map { $0.candidate }.sorted { $0.date < $1.date }
+        var doses = sorted.prefix(4).map { candidate in
+            "\(candidate.isAutomatic ? "automatic " : "")\(format(candidate.amount, scale: 2)) U at \(time(candidate.date))"
+        }
+        if sorted.count > 4 { doses.append("\(sorted.count - 4) more") }
+        let list = doses.joined(separator: ", ")
+        let reasons = Set(unknown.map { $0.reason })
+        let why: String
+        if reasons == [.notUploaded] {
+            why = "that hasn't been uploaded to Nightscout yet, so it couldn't have been shown"
+        } else if reasons == [.afterSendTime] {
+            why = "after this command was sent"
+        } else {
+            why = "that the sender's app hadn't loaded when this bolus was started"
+        }
+        return "Command rejected: Trio gave \(total) U (\(list)) \(why). Check IOB, then send again."
     }
 
     /// `value` rounded half up to `scale` decimals, printed with "." and without trailing zeros.
@@ -263,7 +297,7 @@ extension RemoteTreatmentGuard.Decision {
             if notUploadedOnly {
                 return "Command rejected: \(insulin) U of insulin has not been uploaded to Nightscout yet."
             }
-            return "Command rejected: \(insulin) U of insulin was delivered after the command was sent (or after the newest treatment you had seen)."
+            return "Command rejected: \(insulin) U of insulin was given that the sender hadn't seen. Check IOB, then send again."
         case let .unknownCarbs(count, grams):
             let carbs = RemoteTreatmentGuard.format(grams, scale: 0)
             if count == 1 {
