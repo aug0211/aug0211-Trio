@@ -1,8 +1,9 @@
 import AccuChekKit
-import CGMBLEKit
 import Combine
 import EversenseKit
 import Foundation
+import G6SensorCore
+import G6SensorKit
 import G7SensorKit
 import LibreLoop
 import LibreTransmitter
@@ -23,8 +24,14 @@ final class PluginSource: GlucoseSource {
         didSet { publishCGMStatus() }
     }
 
-    /// Recovers Dexcom G5/G6 readings that Bluetooth missed, from Dexcom Share.
+    /// Recovers Dexcom G6 readings that Bluetooth missed, from Dexcom Share.
     private var shareFallback: DexcomShareFallback?
+
+    /// CGM readings dated further ahead of the phone's clock than this are dropped.
+    fileprivate static let futureReadingTolerance: TimeInterval = 5 * 60
+
+    /// CGM readings older than this are dropped. Real backfill reaches back hours, not a day.
+    fileprivate static let oldestReadingAge: TimeInterval = 24 * 60 * 60
 
     var cgmHasValidSensorSession: Bool = false
 
@@ -83,12 +90,14 @@ final class PluginSource: GlucoseSource {
             guard let self = self else { return }
             self.processQueue.async {
                 guard let cgmManager = self.cgmManager else { return }
-                cgmManager.fetchNewDataIfNeeded { [weak self] result in
-                    // The timer's publisher still completes with no values, so it can never race
-                    // a Bluetooth reading. Dexcom Share readings that the G5/G6 plugin returns here
-                    // are stored by `DexcomShareFallback` instead.
+                cgmManager.fetchNewDataIfNeeded { [weak self] _ in
+                    // Ignore values returned from fetchNewDataIfNeeded since
+                    // these come from share client and cause a race condition
+                    // that causes the promise to complete before a CGM value
+                    // has a chance to return. Dexcom G6 gaps are filled from
+                    // Dexcom Share by `DexcomShareFallback` instead.
                     promise(.success([]))
-                    self?.shareFallback?.storeFetchResult(result, from: cgmManager)
+                    self?.shareFallback?.fetchIfStale()
                 }
             }
         }
@@ -203,16 +212,10 @@ extension PluginSource: CGMManagerDelegate {
         }
     }
 
-    func startDateToFilterNewData(for manager: CGMManager) -> Date? {
+    func startDateToFilterNewData(for _: CGMManager) -> Date? {
         dispatchPrecondition(condition: .onQueue(processQueue))
 
-        let lastGlucoseDate = glucoseStorage.lastGlucoseDate()
-
-        if DexcomShareFallback.isShareInsideG5G6(manager, cgmManager: cgmManager), let lastGlucoseDate = lastGlucoseDate {
-            return DexcomShareFallback.earliestShareReadingToAccept(lastGlucoseDate: lastGlucoseDate)
-        }
-
-        return lastGlucoseDate
+        return glucoseStorage.lastGlucoseDate()
     }
 
     func cgmManagerDidUpdateState(_ cgmManager: CGMManager) {
@@ -261,8 +264,10 @@ extension PluginSource: CGMManagerDelegate {
     private func currentSensorObservation() -> CGMSensorObservation {
         if let cgmTransmitterManager = cgmManager as? G7CGMManager {
             return cgmTransmitterManager.latestReading?.algorithmState.observation ?? .unavailable
-        } else if let cgmTransmitterManager = cgmManager as? G6CGMManager {
-            return cgmTransmitterManager.latestReading?.state.observation ?? .unavailable
+        } else if let cgmTransmitterManager = cgmManager as? G6SensorKit.G6CGMManager {
+            return cgmTransmitterManager.state.algorithmStateRawValue.map {
+                CalibrationState(rawValue: $0).observation
+            } ?? .unavailable
         }
         return .unavailable
     }
@@ -274,7 +279,32 @@ extension PluginSource: CGMManagerDelegate {
         }
 
         switch readingResult {
-        case let .newData(values):
+        case let .newData(allValues):
+            // A reading dated in the future would become the newest stored reading, and every real
+            // reading after it would count as history: no new loops, and the future one shown as
+            // current. Readings dated more than a day ago are never real backfill either, and would
+            // still be stored and uploaded to Nightscout. Both are garbage (seen from G6SensorKit
+            // backfill, dated decades away), so they are dropped here, for every CGM.
+            let now = Date()
+            let latestAllowed = now.addingTimeInterval(Self.futureReadingTolerance)
+            let earliestAllowed = now.addingTimeInterval(-Self.oldestReadingAge)
+            let isPlausible: (NewGlucoseSample) -> Bool = { $0.date <= latestAllowed && $0.date >= earliestAllowed }
+            let values = allValues.filter(isPlausible)
+            if values.count < allValues.count {
+                let dropped = allValues.filter { !isPlausible($0) }
+                let description = dropped.map {
+                    "\(Int($0.quantity.doubleValue(for: .milligramsPerDeciliter))) mg/dL at \($0.date)"
+                }.joined(separator: ", ")
+                warning(.cgm, "Dropped \(dropped.count) CGM readings with impossible dates: \(description)")
+                if let cgmManager = cgmManager {
+                    deviceLogStore.log(
+                        managerIdentifier: cgmManager.pluginIdentifier,
+                        deviceIdentifier: nil,
+                        type: .error,
+                        message: "Dropped \(dropped.count) readings with impossible dates: \(description)"
+                    )
+                }
+            }
 
             var sensorActivatedAt: Date?
             var sensorStartDate: Date?
@@ -286,16 +316,10 @@ extension PluginSource: CGMManagerDelegate {
                 sensorActivatedAt = sensorInfo.activatedAt
                 sensorStartDate = sensorInfo.activatedAt
                 sensorTransmitterID = sensorInfo.sensorSerial
-            } else if let cgmTransmitterManager = cgmManager as? G5CGMManager {
-                let latestReading = cgmTransmitterManager.latestReading
-                sensorActivatedAt = latestReading?.activationDate
-                sensorStartDate = latestReading?.sessionStartDate
-                sensorTransmitterID = latestReading?.transmitterID
-            } else if let cgmTransmitterManager = cgmManager as? G6CGMManager {
-                let latestReading = cgmTransmitterManager.latestReading
-                sensorActivatedAt = latestReading?.activationDate
-                sensorStartDate = latestReading?.sessionStartDate
-                sensorTransmitterID = latestReading?.transmitterID
+            } else if let cgmTransmitterManager = cgmManager as? G6SensorKit.G6CGMManager {
+                sensorActivatedAt = cgmTransmitterManager.state.transmitterStartDate
+                sensorStartDate = cgmTransmitterManager.state.sensorStartDate
+                sensorTransmitterID = cgmTransmitterManager.state.transmitterID
             } else if let cgmTransmitterManager = cgmManager as? G7CGMManager {
                 sensorActivatedAt = cgmTransmitterManager.sensorActivatedAt
                 sensorStartDate = cgmTransmitterManager.sensorActivatedAt

@@ -5,6 +5,14 @@ if [ "$CI" = "true" ]; then
 	exit 0
 fi
 
+# This fork builds upstream code as it is, and upstream does not always run SwiftFormat before
+# merging, so formatting on every local build left reformatted upstream files behind. It only runs
+# when asked: from the repository folder, TRIO_SWIFTFORMAT=1 SRCROOT="$PWD" sh scripts/swiftformat.sh
+if [ "$TRIO_SWIFTFORMAT" != "1" ]; then
+	echo "SwiftFormat skipped on local builds (set TRIO_SWIFTFORMAT=1 to run it)."
+	exit 0
+fi
+
 function assertEnvironment {
 	if [ -z $1 ]; then 
 		echo $2
@@ -111,7 +119,6 @@ trailingClosures \
 --exclude LibreTransmitter \
 --exclude G7SensorKit \
 --exclude dexcom-share-client-swift \
---exclude CGMBLEKit \
 --exclude RileyLinkKit \
 --exclude MinimedKit \
 --exclude TidepoolService \
@@ -123,5 +130,6 @@ trailingClosures \
 --exclude AccuChekKit \
 --exclude EversenseKit \
 --exclude SyaiKit \
+--exclude G6SensorKit \
 --exclude TandemKit
       
