@@ -660,7 +660,8 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
         func thresholds(_ type: GlucoseAlertType) -> [Double] {
             alerts.filter { $0.type == type && $0.shouldEvaluate }.map { NSDecimalNumber(decimal: $0.thresholdMgDL).doubleValue }
         }
-        dictionary[WatchMessageKeys.glucoseAlarmUrgentLow] = thresholds(.urgentLow).max() ?? 54
+        // 0 when urgent low is off: no reading is at or below it
+        dictionary[WatchMessageKeys.glucoseAlarmUrgentLow] = thresholds(.urgentLow).max() ?? 0
         dictionary[WatchMessageKeys.glucoseAlarmLow] = thresholds(.low).max() ?? 0
         dictionary[WatchMessageKeys.glucoseAlarmHigh] = thresholds(.high).min() ?? 0
         return dictionary

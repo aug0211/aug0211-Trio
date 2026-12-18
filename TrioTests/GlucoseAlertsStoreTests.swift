@@ -17,6 +17,27 @@ import Testing
         return GlucoseAlertsStore(defaults: defaults, alertsKey: alertsKey, configKey: configKey)
     }
 
+    @Test("A disabled urgent low left by an earlier build is switched on once") func urgentLowReenabledOnce() {
+        let suiteName = "GlucoseAlertsStoreTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defaults.removePersistentDomain(forName: suiteName)
+        let alertsKey = "alerts.\(suiteName)"
+        let configKey = "config.\(suiteName)"
+        var stale = GlucoseAlert(type: .urgentLow)
+        stale.isEnabled = false
+        defaults.set(try? JSONEncoder().encode([stale]), forKey: alertsKey)
+
+        let first = GlucoseAlertsStore(defaults: defaults, alertsKey: alertsKey, configKey: configKey)
+        #expect(first.alerts.first { $0.type == .urgentLow }?.isEnabled == true)
+
+        // The user turns it off; that choice survives a relaunch.
+        if let index = first.alerts.firstIndex(where: { $0.type == .urgentLow }) {
+            first.alerts[index].isEnabled = false
+        }
+        let second = GlucoseAlertsStore(defaults: defaults, alertsKey: alertsKey, configKey: configKey)
+        #expect(second.alerts.first { $0.type == .urgentLow }?.isEnabled == false)
+    }
+
     @Test("Fresh store seeds one alert per type") func freshSeedAllTypes() {
         let store = Self.makeStore()
         let types = Set(store.alerts.map(\.type))

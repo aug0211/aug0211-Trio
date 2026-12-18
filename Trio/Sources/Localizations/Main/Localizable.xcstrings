@@ -131,6 +131,9 @@
         }
       }
     },
+    "Urgent Low is off. Trio will not alert for urgent lows, on this phone or on the watch. Turn it off only if another app alerts for urgent lows." : {
+
+    },
     "\n\nTap 'Add' to continue with selected amount." : {
       "comment" : "Alert to confirm bolus amount to add",
       "extractionState" : "manual",
