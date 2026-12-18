@@ -185,3 +185,21 @@ import Testing
         #expect(config.isNight(at: oneThirty.addingTimeInterval(3600), calendar: Self.nyCalendar))
     }
 }
+
+@Suite("Trio Alerts: All Alarms Off on This Phone") struct AllAlarmsOffSettingTests {
+    @Test("A configuration saved before the setting existed leaves alarms on") func olderConfigurationKeepsAlarmsOn() throws {
+        let saved = Data(#"{"dayStart":{"hour":6,"minute":0},"nightStart":{"hour":22,"minute":0}}"#.utf8)
+        let config = try JSONDecoder().decode(GlucoseAlertConfiguration.self, from: saved)
+        #expect(config.allAlarmsOff == false)
+    }
+
+    @Test("Turning all alarms off survives a save and reload") func allAlarmsOffRoundTrips() throws {
+        var config = GlucoseAlertConfiguration()
+        config.allAlarmsOff = true
+        let reloaded = try JSONDecoder().decode(
+            GlucoseAlertConfiguration.self,
+            from: JSONEncoder().encode(config)
+        )
+        #expect(reloaded.allAlarmsOff == true)
+    }
+}

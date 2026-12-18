@@ -131,9 +131,6 @@
         }
       }
     },
-    "Urgent Low is off. Trio will not alert for urgent lows, on this phone or on the watch. Turn it off only if another app alerts for urgent lows." : {
-
-    },
     "\n\nTap 'Add' to continue with selected amount." : {
       "comment" : "Alert to confirm bolus amount to add",
       "extractionState" : "manual",
@@ -47062,6 +47059,9 @@
           }
         }
       }
+    },
+    "All Alarms Off on This Phone" : {
+
     },
     "All entries you made during Onboarding will be saved automatically when you complete the wizard." : {
       "localizations" : {
@@ -245637,6 +245637,9 @@
         }
       }
     },
+    "No Trio alarm reaches this phone or its watch: no notification, sound, vibration or alarm, for glucose, pump, CGM or Not Looping, Critical ones included. Alarms are still logged. Use this only when followers get alarms on their own devices." : {
+
+    },
     "No URL available" : {
       "localizations" : {
         "bg" : {
@@ -388365,6 +388368,9 @@
           }
         }
       }
+    },
+    "Urgent Low is off. Trio will not alert for urgent lows, on this phone or on the watch. Turn it off only if another app alerts for urgent lows." : {
+
     },
     "Urgent Low Threshold" : {
       "localizations" : {

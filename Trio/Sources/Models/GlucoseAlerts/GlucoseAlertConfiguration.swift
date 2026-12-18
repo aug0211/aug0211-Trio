@@ -5,21 +5,28 @@ struct GlucoseAlertConfiguration: Codable, Equatable {
     var nightStart: TimeOfDay
     /// Force Trio alarms on even when the CGM advertises its own.
     var forceTrioAlertsWhenCGMProvidesOwn: Bool
+    /// No Trio alarm on this phone or its watch, of any kind: glucose, pump, CGM (Critical tier
+    /// included) and Not Looping. For a looper whose followers get the alarms on their own devices.
+    /// Alarms are still written to the log.
+    var allAlarmsOff: Bool
 
     init(
         dayStart: TimeOfDay = TimeOfDay(hour: 6, minute: 0),
         nightStart: TimeOfDay = TimeOfDay(hour: 22, minute: 0),
-        forceTrioAlertsWhenCGMProvidesOwn: Bool = false
+        forceTrioAlertsWhenCGMProvidesOwn: Bool = false,
+        allAlarmsOff: Bool = false
     ) {
         self.dayStart = dayStart
         self.nightStart = nightStart
         self.forceTrioAlertsWhenCGMProvidesOwn = forceTrioAlertsWhenCGMProvidesOwn
+        self.allAlarmsOff = allAlarmsOff
     }
 
     private enum CodingKeys: String, CodingKey {
         case dayStart
         case nightStart
         case forceTrioAlertsWhenCGMProvidesOwn
+        case allAlarmsOff
     }
 
     init(from decoder: Decoder) throws {
@@ -30,6 +37,7 @@ struct GlucoseAlertConfiguration: Codable, Equatable {
             Bool.self,
             forKey: .forceTrioAlertsWhenCGMProvidesOwn
         ) ?? false
+        allAlarmsOff = try container.decodeIfPresent(Bool.self, forKey: .allAlarmsOff) ?? false
     }
 
     /// Resolve whether `date` falls into the user's "night" window. Mirrors

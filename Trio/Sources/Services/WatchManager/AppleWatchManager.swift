@@ -655,8 +655,9 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
         dictionary[WatchMessageKeys.glucoseRangeHigh] = NSDecimalNumber(decimal: state.glucoseRangeHigh).doubleValue
         dictionary[WatchMessageKeys.glucoseRangeTarget] = NSDecimalNumber(decimal: state.glucoseRangeTarget).doubleValue
         dictionary[WatchMessageKeys.glucoseColorScheme] = state.glucoseColorScheme
-        // the phone's glucose alarms, for the watch's own readings: the highest low, the lowest high that is on
-        let alerts = GlucoseAlertsStore.shared.alerts
+        // the phone's glucose alarms, for the watch's own readings: the highest low, the lowest high that is on.
+        // None while all alarms are off on this phone: 0 turns each watch alarm off.
+        let alerts = GlucoseAlertsStore.shared.configuration.allAlarmsOff ? [] : GlucoseAlertsStore.shared.alerts
         func thresholds(_ type: GlucoseAlertType) -> [Double] {
             alerts.filter { $0.type == type && $0.shouldEvaluate }.map { NSDecimalNumber(decimal: $0.thresholdMgDL).doubleValue }
         }
