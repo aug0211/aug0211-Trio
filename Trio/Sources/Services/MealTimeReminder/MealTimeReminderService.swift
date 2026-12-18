@@ -65,6 +65,13 @@ protocol MealTimeReminderService: AnyObject {
     ) async -> Bool {
         guard leadTime > 0 else { return false }
 
+        // All Alarms Off on This Phone: the AlarmKit path below would ring without going through
+        // Trio's alert manager, which is where that setting drops alarms.
+        guard !GlucoseAlertsStore.shared.configuration.allAlarmsOff else {
+            debug(.bolus, "Meal-time reminder not scheduled: all alarms are off on this phone")
+            return false
+        }
+
         await cancelPendingReminders()
 
         #if canImport(AlarmKit)

@@ -52,10 +52,14 @@ protocol TrioAlertManager: AnyObject {
     /// Ends every alarm already scheduled or showing: called when All Alarms Off on This Phone
     /// is turned on.
     func silenceAllAlarms()
+
+    /// Logs the notifications and AlarmKit alarms iOS holds for Trio.
+    func logScheduledAlarms(reason: String)
 }
 
 extension TrioAlertManager {
     func silenceAllAlarms() {}
+    func logScheduledAlarms(reason _: String) {}
 }
 
 final class BaseTrioAlertManager: TrioAlertManager, Injectable {
@@ -677,6 +681,7 @@ extension BaseTrioAlertManager: TrioModalAlertResponder, TrioUserNotificationAle
     /// delivered notifications, banners, AlarmKit alarms and the in-app vibration.
     func silenceAllAlarms() {
         info(.alerts, "All alarms turned off on this phone; clearing scheduled and showing alarms")
+        logScheduledAlarms(reason: "before clearing")
         let identifiers = queue.sync { () -> [Alert.Identifier] in
             let identifiers = Array(liveAlerts.keys)
             liveAlerts.removeAll()
@@ -695,6 +700,45 @@ extension BaseTrioAlertManager: TrioModalAlertResponder, TrioUserNotificationAle
             if alarmScheduler == nil { alarmScheduler = CriticalAlertAlarmScheduler() }
             alarmScheduler?.cancelAllAlarms()
         }
+    }
+
+    /// Writes every notification iOS holds for Trio, scheduled or delivered, and every AlarmKit
+    /// alarm into the log. These sound and vibrate without Trio running, even after a restart,
+    /// so this is what explains a buzz the rest of the log does not.
+    func logScheduledAlarms(reason: String) {
+        let center = UNUserNotificationCenter.current()
+        center.getPendingNotificationRequests { pending in
+            center.getDeliveredNotifications { delivered in
+                info(.alerts, "Scheduled notifications (\(reason)): \(pending.count) pending, \(delivered.count) delivered")
+                for request in pending {
+                    info(.alerts, "Pending: \(Self.describe(request))")
+                }
+                for notification in delivered {
+                    info(.alerts, "Delivered \(notification.date): \(Self.describe(notification.request))")
+                }
+            }
+        }
+        Task { @MainActor in
+            if alarmScheduler == nil { alarmScheduler = CriticalAlertAlarmScheduler() }
+            alarmScheduler?.logAlarms(reason: reason)
+        }
+    }
+
+    private static func describe(_ request: UNNotificationRequest) -> String {
+        let trigger: String
+        switch request.trigger {
+        case let interval as UNTimeIntervalNotificationTrigger:
+            trigger = "every \(Int(interval.timeInterval)) s" + (interval.repeats ? " (repeats)" : ", once")
+        case let calendar as UNCalendarNotificationTrigger:
+            trigger = "calendar" + (calendar.repeats ? " (repeats)" : "")
+        case nil:
+            trigger = "immediate"
+        default:
+            trigger = String(describing: type(of: request.trigger))
+        }
+        let content = request.content
+        return "\(request.identifier), \(trigger), level \(content.interruptionLevel.rawValue), " +
+            "sound \(content.sound == nil ? "none" : "yes"), title \(content.title.isEmpty ? "empty" : "set")"
     }
 
     func isAlertActive(identifier: Alert.Identifier) -> Bool {

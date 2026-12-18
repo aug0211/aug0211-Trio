@@ -136,6 +136,18 @@ final class CriticalAlertAlarmScheduler {
         #endif
     }
 
+    /// Writes Trio's AlarmKit alarms and their states into the log.
+    func logAlarms(reason: String) {
+        guard #available(iOS 26, *) else { return }
+        #if canImport(AlarmKit)
+            let alarms = (try? AlarmManager.shared.alarms) ?? []
+            info(.alerts, "AlarmKit alarms (\(reason)): \(alarms.count)")
+            for alarm in alarms {
+                info(.alerts, "AlarmKit alarm \(alarm.id): \(alarm.state)")
+            }
+        #endif
+    }
+
     /// Cancels or stops every AlarmKit alarm Trio has, scheduled or ringing.
     func cancelAllAlarms() {
         guard #available(iOS 26, *) else { return }
