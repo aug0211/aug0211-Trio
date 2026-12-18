@@ -89,6 +89,7 @@ extension Notification.Name {
         // Last: needs the pump manager's AlertResponder registration and the
         // seeded DeviceAlertsStore in place before re-presenting alerts.
         resolver.resolve(TrioAlertManager.self)!.replayUnacknowledgedAlerts()
+        resolver.resolve(TrioAlertManager.self)!.logScheduledAlarms(reason: "at launch")
 
         startTelemetry()
     }
