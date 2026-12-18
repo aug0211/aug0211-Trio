@@ -6,10 +6,10 @@ import Testing
 @Suite("Trio Alerts: GlucoseAlert") struct GlucoseAlertTests {
     // MARK: - Group A: shouldEvaluate
 
-    @Test("urgentLow evaluates even when isEnabled is false") func urgentLowDisabledStillEvaluates() {
+    @Test("urgentLow does not evaluate when isEnabled is false") func urgentLowDisabledDoesNotEvaluate() {
         var a = GlucoseAlert(type: .urgentLow)
         a.isEnabled = false
-        #expect(a.shouldEvaluate == true)
+        #expect(a.shouldEvaluate == false)
     }
 
     @Test("urgentLow evaluates when isEnabled is true") func urgentLowEnabledEvaluates() {

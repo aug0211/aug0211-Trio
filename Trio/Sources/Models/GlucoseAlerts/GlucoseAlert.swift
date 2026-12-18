@@ -40,11 +40,11 @@ struct GlucoseAlert: Identifiable, Codable, Equatable {
     }
 
     /// Whether the coordinator should fire this alarm when a reading breaches.
-    /// Urgent-low is the safety floor — the editor hides the Enabled toggle so
-    /// the user can't accidentally turn it off, and stored `isEnabled = false`
-    /// from a prior install is ignored here.
+    /// Every alarm can be turned off, urgent low included, for people who get
+    /// urgent lows from another app. `GlucoseAlertsStore` re-enables urgent
+    /// low once on upgrade, so an old stored `false` cannot switch it off.
     var shouldEvaluate: Bool {
-        type == .urgentLow || isEnabled
+        isEnabled
     }
 
     // MARK: - Codable

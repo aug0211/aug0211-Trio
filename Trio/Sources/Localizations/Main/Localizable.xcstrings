@@ -206,6 +206,9 @@
     "United States" : {
 
     },
+    "Urgent Low is off. Trio will not alert for urgent lows, on this phone or on the watch. Turn it off only if another app alerts for urgent lows." : {
+
+    },
     "Use the Dexcom account the Dexcom app on this phone is signed in to, the one that shares readings, not a follower's account. Sharing must be on in the Dexcom app. Trio only reads from Dexcom Share; it never uploads." : {
 
     },

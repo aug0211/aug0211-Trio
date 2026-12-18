@@ -108,19 +108,29 @@ struct GlucoseAlertEditorView: View {
     private var generalSection: some View {
         Section(
             header: Text("General"),
-            footer: Text(working.type.blurb)
+            footer: generalFooter
         ) {
             TextField(String(localized: "Name"), text: $working.name)
-            // Urgent-low is the safety floor — the user can mute the sound
-            // from the Audio section but the alarm itself is always armed.
-            if working.type != .urgentLow {
-                Toggle(String(localized: "Enabled"), isOn: $working.isEnabled)
-            }
+            Toggle(String(localized: "Enabled"), isOn: $working.isEnabled)
             Toggle(
                 String(localized: "Override Silence & Focus Mode"),
                 isOn: $working.overridesSilenceAndDND
             )
         }.listRowBackground(Color.chart)
+    }
+
+    @ViewBuilder private var generalFooter: some View {
+        if working.type == .urgentLow, !working.isEnabled {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(working.type.blurb)
+                Text(
+                    "Urgent Low is off. Trio will not alert for urgent lows, on this phone or on the watch. Turn it off only if another app alerts for urgent lows."
+                )
+                .foregroundStyle(.red)
+            }
+        } else {
+            Text(working.type.blurb)
+        }
     }
 
     private var urgentLowBody: some View {

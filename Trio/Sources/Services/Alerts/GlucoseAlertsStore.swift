@@ -42,16 +42,31 @@ final class GlucoseAlertsStore: ObservableObject {
             from: defaults,
             key: configKey
         ) ?? GlucoseAlertConfiguration()
+        reenableUrgentLowOnce()
         bind()
+    }
+
+    /// Urgent low could not be turned off before, and a stored `false` from
+    /// an earlier install was ignored. Now that the flag counts, such a
+    /// leftover would silently disable it, so urgent low is switched on once.
+    /// From then on the user's choice stands.
+    private func reenableUrgentLowOnce() {
+        let key = "trio.glucoseAlerts.urgentLowCanBeDisabled"
+        guard !defaults.bool(forKey: key) else { return }
+        defaults.set(true, forKey: key)
+        guard alerts.contains(where: { $0.type == .urgentLow && !$0.isEnabled }) else { return }
+        for index in alerts.indices where alerts[index].type == .urgentLow {
+            alerts[index].isEnabled = true
+        }
+        encode(alerts, to: alertsKey)
     }
 
     /// Seed every glucose alarm enabled except the rate alarms (see
     /// `isEnabledWhenSeeded`). Users running a stock CGM app for
     /// low/high notifications can disable the duplicates per-alarm; the
     /// safer default is to have Trio alert until the user opts out.
-    /// `urgentLow` cannot be disabled from the editor regardless — it's the
-    /// safety floor — but the stored flag is kept honest so the UI binding
-    /// stays simple.
+    /// `urgentLow` can be disabled too, for people who rely on another app
+    /// for urgent lows.
     private static func defaultAlerts() -> [GlucoseAlert] {
         GlucoseAlertType.allCases.map(seeded)
     }
