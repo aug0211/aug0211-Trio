@@ -1,0 +1,1544 @@
+diff --git a/G6SensorKit/G6SensorKit.xcodeproj/project.pbxproj b/G6SensorKit/G6SensorKit.xcodeproj/project.pbxproj
+index 956d3b6..1e57037 100644
+--- a/G6SensorKit/G6SensorKit.xcodeproj/project.pbxproj
++++ b/G6SensorKit/G6SensorKit.xcodeproj/project.pbxproj
+@@ -47,6 +47,8 @@
+ 		9D23800E9E278C62602AAF06 /* G6SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB76778EA2C3FE465AE8FC8F /* G6SettingsView.swift */; };
+ 		ABC18A66F55CAC750FAAA781 /* TimeInterval.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6ED9872057F9AB73CCE989CF /* TimeInterval.swift */; };
+ 		AD55C405E3877C5843955964 /* G6CGMManagerState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 650CB121B3A64293DDF66491 /* G6CGMManagerState.swift */; };
++		D327A634B7FD2B70860BA320 /* G6ShareUpload.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD89F7FBE9EDCA4E8A7A75C3 /* G6ShareUpload.swift */; };
++		CAF9F8B23D550BDE508C8804 /* G6ShareUpload.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD89F7FBE9EDCA4E8A7A75C3 /* G6ShareUpload.swift */; };
+ 		CF81E72F011FD1971AA15AA2 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F95502372EC14A32117B5F92 /* Foundation.framework */; };
+ 		D48D98C13312034AB8C11BA8 /* G6DetailViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABB63314B843491AD67FAFB8 /* G6DetailViews.swift */; };
+ 		D8A0CCEB1F717AEFA01BD72E /* G6CGMManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AB56C95B7CD81513D98B212 /* G6CGMManager.swift */; };
+@@ -111,6 +113,7 @@
+ 		5BFF9D322E96EE881F0910FD /* G6AlertEvaluator.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = G6AlertEvaluator.swift; sourceTree = "<group>"; };
+ 		60451EC9CB88AAED72C7B4C0 /* G6UICoordinator.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = G6UICoordinator.swift; sourceTree = "<group>"; };
+ 		650CB121B3A64293DDF66491 /* G6CGMManagerState.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = G6CGMManagerState.swift; sourceTree = "<group>"; };
++		BD89F7FBE9EDCA4E8A7A75C3 /* G6ShareUpload.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = G6ShareUpload.swift; sourceTree = "<group>"; };
+ 		689F1D5EA66AE8C0FC2F571C /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/WatchOS.platform/Developer/SDKs/WatchOS11.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+ 		6BCCCBFAEC5AC32DCB17C0E0 /* G6OnboardingViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = G6OnboardingViews.swift; path = Views/G6OnboardingViews.swift; sourceTree = "<group>"; };
+ 		6D5C11477C372E423D1838A5 /* G6ApplySensorViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = G6ApplySensorViews.swift; path = Views/G6ApplySensorViews.swift; sourceTree = "<group>"; };
+@@ -245,6 +248,7 @@
+ 				5BFF9D322E96EE881F0910FD /* G6AlertEvaluator.swift */,
+ 				2AB56C95B7CD81513D98B212 /* G6CGMManager.swift */,
+ 				650CB121B3A64293DDF66491 /* G6CGMManagerState.swift */,
++				BD89F7FBE9EDCA4E8A7A75C3 /* G6ShareUpload.swift */,
+ 				AFB4FF079E0E059B0A2514C4 /* G6SimulatedSession.swift */,
+ 				2803D463F94F749B9B4C4480 /* Localizable.xcstrings */,
+ 			);
+@@ -479,6 +483,7 @@
+ 				68C01BC317395CAFACEFA28E /* G6AlertEvaluator.swift in Sources */,
+ 				D8A0CCEB1F717AEFA01BD72E /* G6CGMManager.swift in Sources */,
+ 				AD55C405E3877C5843955964 /* G6CGMManagerState.swift in Sources */,
++				D327A634B7FD2B70860BA320 /* G6ShareUpload.swift in Sources */,
+ 				2730FCCBA13B4348BA87E4AB /* G6SimulatedSession.swift in Sources */,
+ 				E1DC8ACFCF197FAEEF58DD9E /* HKUnit.swift in Sources */,
+ 				0A40D51CEA7B0C816C8D0E62 /* LocalizedString.swift in Sources */,
+@@ -513,6 +518,7 @@
+ 				9068DC2E9303B2620EC57AF2 /* G6AlertEvaluator.swift in Sources */,
+ 				5623B9849DDAC97251E7B413 /* G6CGMManager.swift in Sources */,
+ 				3A518597A56D377383B5D384 /* G6CGMManagerState.swift in Sources */,
++				CAF9F8B23D550BDE508C8804 /* G6ShareUpload.swift in Sources */,
+ 				4159FE6F9D1C67AA7D355705 /* G6SimulatedSession.swift in Sources */,
+ 				3D85A309CDAA70C948DB7D06 /* HKUnit.swift in Sources */,
+ 				25B13BDAFD609EC61E01ED42 /* LocalizedString.swift in Sources */,
+diff --git a/G6SensorKit/G6SensorKit/G6CGMManager.swift b/G6SensorKit/G6SensorKit/G6CGMManager.swift
+index b74401e..cde81d1 100644
+--- a/G6SensorKit/G6SensorKit/G6CGMManager.swift
++++ b/G6SensorKit/G6SensorKit/G6CGMManager.swift
+@@ -125,6 +125,10 @@ public final class G6CGMManager: CGMManager {
+ 
+     var delegateForAlerts: WeakSynchronizedDelegate<CGMManagerDelegate> { delegate }
+ 
++    /// Sends readings to Dexcom Share while direct mode runs with an account
++    /// and a receiver serial set. Nil otherwise.
++    private let lockedShareUploader: Locked<G6ShareUploader?> = Locked(nil)
++
+     var log: OSLog { logger }
+ 
+     #if targetEnvironment(simulator)
+@@ -188,6 +192,7 @@ public final class G6CGMManager: CGMManager {
+         self.lockedLogDeviceID = Locked(state.transmitterID)
+         lockedCommandQueue.mutate { $0 = CommandQueue(rawValues: state.pendingCommands) }
+         startSession()
++        refreshShareUploader()
+     }
+ 
+     public init?(rawState: RawStateValue) {
+@@ -206,6 +211,7 @@ public final class G6CGMManager: CGMManager {
+         self.lockedLogDeviceID = Locked(state.transmitterID)
+         lockedCommandQueue.mutate { $0 = CommandQueue(rawValues: state.pendingCommands) }
+         startSession()
++        refreshShareUploader()
+     }
+ 
+     public var rawState: RawStateValue {
+@@ -269,6 +275,7 @@ public final class G6CGMManager: CGMManager {
+             "transmitterSlot: \(state.transmitterSlot.rawValue) (effective \(state.effectiveTransmitterSlot.rawValue))",
+             "firmware: \(state.firmwareVersion ?? "unknown")",
+             "isAnubis: \(state.isAnubis)",
++            "shareUpload: \(state.isShareUploadConfigured ? (state.passiveModeEnabled ? "configured, idle in passive mode" : "on") : "off")",
+             "sensorStartDate: \(String(describing: state.sensorStartDate))",
+             "sensorExpirationDate: \(String(describing: state.sensorExpirationDate))",
+             "transmitterStartDate: \(String(describing: state.transmitterStartDate))",
+@@ -552,6 +559,7 @@ public final class G6CGMManager: CGMManager {
+         }
+ 
+         startSession(reusingConnectionOf: previous)
++        refreshShareUploader()
+     }
+ 
+     /// Switches to a different transmitter without tearing down the CGM.
+@@ -661,6 +669,9 @@ public final class G6CGMManager: CGMManager {
+         }
+         lockedRaisedAlerts.mutate { $0 = [] }
+         Self.deleteLegacyShareCredentials()
++        if !state.configuredByAnotherController {
++            signOutOfShare()
++        }
+         await delegate?.cgmManagerWantsDeletion(self)
+     }
+ 
+@@ -1102,6 +1113,7 @@ extension G6CGMManager: TransmitterSessionDelegate {
+     }
+ 
+     private func deliver(_ samples: [NewGlucoseSample]) {
++        lockedShareUploader.value?.enqueue(samples.compactMap(G6ShareReading.init(sample:)))
+         delegate.notify { delegate in
+             delegate?.cgmManager(self, hasNew: .newData(samples))
+         }
+@@ -1167,6 +1179,169 @@ extension G6CGMManager: TransmitterSessionDelegate {
+ }
+ 
+ 
++// MARK: - Dexcom Share
++
++extension G6CGMManager {
++
++    /// The signed-in Share account, if any.
++    public var shareAccount: (username: String, server: G6ShareServer)? {
++        guard let username = state.shareUsername, let server = state.shareServer else {
++            return nil
++        }
++        return (username, server)
++    }
++
++    public var shareUploadStatus: G6ShareUploadStatus {
++        G6ShareUploadStatus(
++            lastUploadAt: state.shareLastUploadAt,
++            lastError: state.shareLastError,
++            lastErrorAt: state.shareLastErrorAt,
++            pendingCount: lockedShareUploader.value?.status.pendingCount ?? 0
++        )
++    }
++
++    /// Verifies the credentials with the service, keeps them with the
++    /// receiver serial, and starts uploading while direct mode runs. Throws
++    /// the service's refusal if the credentials are wrong.
++    public func signInToShare(_ credentials: G6ShareCredentials, receiverSerial: String) async throws {
++        guard let serial = G6ShareReceiverSerial.normalized(receiverSerial) else {
++            throw G6ShareError.invalidReceiverSerial
++        }
++        let client = G6ShareClient(credentials: credentials)
++        try await client.signIn()
++        try G6ShareCredentialStore().save(credentials)
++        lockedShareUploader.value = nil
++        mutateState { state in
++            state.shareUsername = credentials.username
++            state.shareServer = credentials.server
++            state.shareReceiverSerial = serial
++            state.shareUploadedThrough = nil
++            state.shareLastUploadAt = nil
++            state.shareLastError = nil
++            state.shareLastErrorAt = nil
++        }
++        log.default("Signed in to Dexcom Share (%{public}@)", credentials.server.rawValue)
++        refreshShareUploader(client: client)
++    }
++
++    /// Changes the receiver serial readings are posted under. The next
++    /// upload registers it as the account's device if the service asks.
++    public func setShareReceiverSerial(_ text: String) throws {
++        guard let serial = G6ShareReceiverSerial.normalized(text) else {
++            throw G6ShareError.invalidReceiverSerial
++        }
++        guard serial != state.shareReceiverSerial else {
++            return
++        }
++        mutateState { state in
++            state.shareReceiverSerial = serial
++            state.shareLastError = nil
++            state.shareLastErrorAt = nil
++        }
++        log.default("Dexcom Share receiver serial changed")
++        refreshShareUploader()
++    }
++
++    public func signOutOfShare() {
++        guard state.shareUsername != nil || lockedShareUploader.value != nil else {
++            return
++        }
++        lockedShareUploader.value = nil
++        G6ShareCredentialStore().delete()
++        mutateState { state in
++            state.shareUsername = nil
++            state.shareServer = nil
++            state.shareReceiverSerial = nil
++            state.shareUploadedThrough = nil
++            state.shareLastUploadAt = nil
++            state.shareLastError = nil
++            state.shareLastErrorAt = nil
++        }
++        log.default("Signed out of Dexcom Share")
++    }
++
++    /// Starts, retargets or stops the uploader to match the state: it runs
++    /// in direct mode only, as in passive mode the Dexcom app uploads, and
++    /// two uploaders would take the account's device from each other.
++    func refreshShareUploader(client: G6ShareClient? = nil) {
++        let state = self.state
++        guard !state.passiveModeEnabled, !state.configuredByAnotherController,
++              state.isShareUploadConfigured, let serial = state.shareReceiverSerial
++        else {
++            var previous: G6ShareUploader?
++            lockedShareUploader.mutate { current in
++                previous = current
++                current = nil
++            }
++            if previous != nil, state.isShareUploadConfigured {
++                log.default("Dexcom Share upload paused: %{public}@", state.passiveModeEnabled ? "passive mode" : "not configured")
++            }
++            return
++        }
++
++        if let uploader = lockedShareUploader.value {
++            uploader.setSerial(serial)
++            return
++        }
++
++        let shareClient: G6ShareClient
++        if let client = client {
++            shareClient = client
++        } else if let credentials = G6ShareCredentialStore().load() {
++            shareClient = G6ShareClient(credentials: credentials)
++        } else {
++            // State says signed in but the keychain has nothing, e.g. after a
++            // restore to a new phone: keychain items do not move with it.
++            log.error("Dexcom Share password missing from the keychain; sign in again")
++            mutateState { state in
++                state.shareLastError = LocalizedString("The Dexcom Share password is missing on this phone. Sign out and sign in again.", comment: "Share upload error when the keychain item is missing")
++                state.shareLastErrorAt = Date()
++            }
++            return
++        }
++
++        shareClient.logHandler = { [weak self] message in
++            self?.log.default("Dexcom Share: %{public}@", message)
++        }
++        let uploader = G6ShareUploader(client: shareClient, serial: serial, uploadedThrough: state.shareUploadedThrough)
++        uploader.onLog = { [weak self] message in
++            self?.log.default("%{public}@", message)
++        }
++        uploader.onStatusChange = { [weak self] status, uploadedThrough in
++            self?.mutateState { state in
++                state.shareUploadedThrough = uploadedThrough
++                state.shareLastUploadAt = status.lastUploadAt
++                state.shareLastError = status.lastError
++                state.shareLastErrorAt = status.lastErrorAt
++            }
++        }
++
++        var started = false
++        lockedShareUploader.mutate { current in
++            if current == nil {
++                current = uploader
++                started = true
++            }
++        }
++        guard started else {
++            return
++        }
++        log.default("Dexcom Share upload started")
++
++        // Readings from before this start that have not been sent yet, such
++        // as those since the last upload before a relaunch.
++        uploader.enqueue(state.recentReadings.compactMap { reading -> G6ShareReading? in
++            guard !reading.isDisplayOnly else {
++                return nil
++            }
++            let trend = G6TrendArrow(dexcomRateMgDLPerMinute: reading.trendRateMgDLPerMinute)
++                .flatMap { GlucoseTrend(rawValue: $0.rawValue) }
++            return G6ShareReading(date: reading.date, glucose: Int(reading.glucoseMgDL.rounded()), trend: trend)
++        })
++    }
++}
++
++
+ // MARK: - TransmitterCommandSource
+ 
+ extension G6CGMManager: TransmitterCommandSource {
+diff --git a/G6SensorKit/G6SensorKit/G6CGMManagerState.swift b/G6SensorKit/G6SensorKit/G6CGMManagerState.swift
+index dde21f1..28701a8 100644
+--- a/G6SensorKit/G6SensorKit/G6CGMManagerState.swift
++++ b/G6SensorKit/G6SensorKit/G6CGMManagerState.swift
+@@ -121,6 +121,25 @@ public struct G6CGMManagerState: RawRepresentable {
+     /// Whether the calibration advice was read through to the entry page.
+     public var calibrationAdviceSeen = false
+ 
++    // MARK: - Dexcom Share upload
++
++    /// The signed-in Dexcom Share account; its password is in the keychain.
++    /// Uploads run in direct mode only: in passive mode the Dexcom app
++    /// uploads itself.
++    public var shareUsername: String?
++    public var shareServer: G6ShareServer?
++    /// The Dexcom receiver serial number readings are posted under.
++    public var shareReceiverSerial: String?
++    public var shareUploadedThrough: Date?
++    public var shareLastUploadAt: Date?
++    public var shareLastError: String?
++    public var shareLastErrorAt: Date?
++
++    /// Signed in with a receiver serial: uploads run whenever direct mode does.
++    public var isShareUploadConfigured: Bool {
++        shareUsername != nil && shareServer != nil && shareReceiverSerial != nil
++    }
++
+     // MARK: - Battery
+ 
+     /// Last battery read of the current transmitter; nil until read or after
+@@ -259,6 +278,13 @@ public struct G6CGMManagerState: RawRepresentable {
+         configuredByAnotherController = rawValue["configuredByAnotherController"] as? Bool ?? false
+         watchDirectReadEnabled = rawValue["watchDirectReadEnabled"] as? Bool ?? false
+         calibrationAdviceSeen = rawValue["calibrationAdviceSeen"] as? Bool ?? false
++        shareUsername = rawValue["shareUsername"] as? String
++        shareServer = (rawValue["shareServer"] as? String).flatMap(G6ShareServer.init(rawValue:))
++        shareReceiverSerial = rawValue["shareReceiverSerial"] as? String
++        shareUploadedThrough = rawValue["shareUploadedThrough"] as? Date
++        shareLastUploadAt = rawValue["shareLastUploadAt"] as? Date
++        shareLastError = rawValue["shareLastError"] as? String
++        shareLastErrorAt = rawValue["shareLastErrorAt"] as? Date
+     }
+ 
+     public var rawValue: RawValue {
+@@ -299,6 +325,13 @@ public struct G6CGMManagerState: RawRepresentable {
+         if calibrationAdviceSeen {
+             raw["calibrationAdviceSeen"] = true
+         }
++        raw["shareUsername"] = shareUsername
++        raw["shareServer"] = shareServer?.rawValue
++        raw["shareReceiverSerial"] = shareReceiverSerial
++        raw["shareUploadedThrough"] = shareUploadedThrough
++        raw["shareLastUploadAt"] = shareLastUploadAt
++        raw["shareLastError"] = shareLastError
++        raw["shareLastErrorAt"] = shareLastErrorAt
+         raw["setupStep"] = setupStep?.rawValue
+         if !pendingCommands.isEmpty {
+             raw["pendingCommands"] = pendingCommands
+@@ -708,6 +741,13 @@ extension G6CGMManagerState: Equatable {
+             && lhs.configuredByAnotherController == rhs.configuredByAnotherController
+             && lhs.watchDirectReadEnabled == rhs.watchDirectReadEnabled
+             && lhs.calibrationAdviceSeen == rhs.calibrationAdviceSeen
++            && lhs.shareUsername == rhs.shareUsername
++            && lhs.shareServer == rhs.shareServer
++            && lhs.shareReceiverSerial == rhs.shareReceiverSerial
++            && lhs.shareUploadedThrough == rhs.shareUploadedThrough
++            && lhs.shareLastUploadAt == rhs.shareLastUploadAt
++            && lhs.shareLastError == rhs.shareLastError
++            && lhs.shareLastErrorAt == rhs.shareLastErrorAt
+             && NSArray(array: lhs.pendingCommands) == NSArray(array: rhs.pendingCommands)
+     }
+ }
+diff --git a/G6SensorKit/G6SensorKit/G6ShareUpload.swift b/G6SensorKit/G6SensorKit/G6ShareUpload.swift
+new file mode 100644
+index 0000000..85ac4fa
+--- /dev/null
++++ b/G6SensorKit/G6SensorKit/G6ShareUpload.swift
+@@ -0,0 +1,621 @@
++//
++//  G6ShareUpload.swift
++//  G6SensorKit
++//
++//  Copyright © 2026 Nightscout Foundation. MIT License.
++//  Portions Copyright © 2026 LoopKit Authors (G7SensorKit). MIT License.
++//
++//  Dexcom Share upload for direct mode, ported from G7SensorKit's
++//  uploader. The Share web service as the Dexcom app uses it, from
++//  community documentation of its endpoints (StephenBlackWasAlreadyTaken's
++//  gist, nightscout/share2nightscout-bridge, and the error codes the
++//  service returns to xDrip and xdripswift).
++//
++//  A G6 has no serial of its own that Share accepts as the account's
++//  device. Like xDrip4iOS, the user enters the serial number of a Dexcom
++//  receiver, and readings are posted under it.
++//
++
++import Foundation
++import LoopKit
++import Security
++
++// MARK: - Errors
++
++/// What the Share service answers with when it refuses: an HTTP 500 with a
++/// JSON body `{"Code": ..., "Message": ...}`.
++public enum G6ShareError: Error, Equatable {
++    case notSignedIn
++    case invalidResponse
++    case http(status: Int)
++    /// The service's own refusal, by its code.
++    case service(code: String, message: String?)
++    case keychain(OSStatus)
++    case invalidReceiverSerial
++
++    public var serviceCode: String? {
++        if case let .service(code, _) = self { return code }
++        return nil
++    }
++
++    // Codes the service is known to return.
++    public static let sessionNotValid = "SessionNotValid"
++    public static let sessionIdNotFound = "SessionIdNotFound"
++    public static let accountNotFound = "SSO_AuthenticateAccountNotFound"
++    public static let passwordInvalid = "SSO_AuthenticatePasswordInvalid"
++    public static let maxAttemptsExceeded = "SSO_AuthenticateMaxAttemptsExceeded"
++    public static let receiverNotAssigned = "MonitoredReceiverNotAssigned"
++    public static let receiverSerialMismatch = "MonitoredReceiverSerialNumberDoesNotMatch"
++    public static let monitoringSessionNotActive = "MonitoringSessionNotActive"
++    public static let duplicateEgvPosted = "DuplicateEgvPosted"
++
++    /// The account's monitored device is not this serial, e.g. after the
++    /// receiver serial was changed or the Dexcom app took the account back.
++    public var isReceiverRefused: Bool {
++        serviceCode == G6ShareError.receiverNotAssigned || serviceCode == G6ShareError.receiverSerialMismatch
++    }
++
++    /// Starting a monitoring session when one is already running is refused
++    /// with "Publisher account already has an active monitoring session";
++    /// the session is there, which is all that was wanted.
++    public var isMonitoringSessionAlreadyActive: Bool {
++        guard case let .service(code, message) = self else { return false }
++        return code.localizedCaseInsensitiveContains("AlreadyActive")
++            || (message ?? "").localizedCaseInsensitiveContains("already has an active monitoring session")
++    }
++
++    /// The code and message together, for the device log.
++    public var logDescription: String {
++        if case let .service(code, message) = self {
++            return "\(code): \(message ?? "")"
++        }
++        return localizedDescription
++    }
++
++    /// Whether the session id is dead and a fresh login may help.
++    public var isSessionExpired: Bool {
++        serviceCode == G6ShareError.sessionNotValid || serviceCode == G6ShareError.sessionIdNotFound
++    }
++}
++
++extension G6ShareError: LocalizedError {
++    public var errorDescription: String? {
++        switch self {
++        case .notSignedIn:
++            return LocalizedString("Not signed in to Dexcom Share.", comment: "Share error: no credentials")
++        case .invalidResponse:
++            return LocalizedString("Dexcom Share answered with something unexpected.", comment: "Share error: undecodable response")
++        case let .http(status):
++            return String(format: LocalizedString("Dexcom Share answered with HTTP %d.", comment: "Share error: HTTP status (1: status code)"), status)
++        case let .service(code, message):
++            switch code {
++            case G6ShareError.accountNotFound:
++                return LocalizedString("Dexcom Share does not know this account name.", comment: "Share error: account not found")
++            case G6ShareError.passwordInvalid:
++                return LocalizedString("Dexcom Share rejected the password.", comment: "Share error: password invalid")
++            case G6ShareError.maxAttemptsExceeded:
++                return LocalizedString("Too many sign-in attempts; Dexcom Share has locked the account for a while.", comment: "Share error: max attempts")
++            case G6ShareError.receiverNotAssigned, G6ShareError.receiverSerialMismatch:
++                return LocalizedString("Dexcom Share does not accept this receiver serial number as the account's device. Check the number.", comment: "Share error: receiver not assigned")
++            default:
++                return message ?? code
++            }
++        case let .keychain(status):
++            return String(format: LocalizedString("The credentials could not be stored (%d).", comment: "Share error: keychain status (1: OSStatus)"), Int(status))
++        case .invalidReceiverSerial:
++            return LocalizedString("Enter the serial number of a Dexcom receiver: 6 to 20 letters and digits.", comment: "Share error: receiver serial not valid")
++        }
++    }
++}
++
++// MARK: - Readings
++
++/// One reading for `PostReceiverEgvRecords`.
++public struct G6ShareReading: Equatable {
++    public let date: Date
++    public let glucose: Int
++    public let trend: GlucoseTrend?
++
++    public init(date: Date, glucose: Int, trend: GlucoseTrend?) {
++        self.date = date
++        self.glucose = glucose
++        self.trend = trend
++    }
++
++    /// A sensor reading as it is delivered to the host. Display-only and
++    /// user-entered values are not posted: followers see what the sensor
++    /// measured.
++    init?(sample: NewGlucoseSample) {
++        guard !sample.isDisplayOnly, !sample.wasUserEntered else {
++            return nil
++        }
++        let value = sample.quantity.doubleValue(for: .milligramsPerDeciliter)
++        guard value.isFinite, value > 0 else {
++            return nil
++        }
++        self.init(date: sample.date, glucose: Int(value.rounded()), trend: sample.trend)
++    }
++
++    /// Dexcom's trend ordinals: 1 double up … 7 double down, 8 not computable.
++    var trendOrdinal: Int {
++        trend?.rawValue ?? 8
++    }
++
++    /// `/Date(milliseconds)/`, the service's own date encoding.
++    var encodedDate: String {
++        "/Date(\(Int64(date.timeIntervalSince1970.rounded()) * 1000))/"
++    }
++
++    var json: [String: Any] {
++        ["Trend": trendOrdinal, "ST": encodedDate, "DT": encodedDate, "Value": glucose]
++    }
++}
++
++// MARK: - Credentials
++
++/// The Dexcom Share regions. Each has its own host; Japan also has its own
++/// application identifier.
++public enum G6ShareServer: String, CaseIterable, Equatable {
++    case us
++    case worldwide
++    case japan
++
++    public var baseURL: URL {
++        switch self {
++        case .us: return URL(string: "https://share2.dexcom.com/ShareWebServices/Services")!
++        case .worldwide: return URL(string: "https://shareous1.dexcom.com/ShareWebServices/Services")!
++        case .japan: return URL(string: "https://share.dexcom.jp/ShareWebServices/Services")!
++        }
++    }
++
++    /// The identifier the Dexcom app presents to the Share service.
++    var applicationId: String {
++        switch self {
++        case .us, .worldwide: return "d89443d2-327c-4a6f-89e5-496bbb0317db"
++        case .japan: return "d8665ade-9673-4e27-9ff6-92db4ce13d13"
++        }
++    }
++
++    public var localizedName: String {
++        switch self {
++        case .us: return LocalizedString("United States", comment: "Dexcom Share server region")
++        case .worldwide: return LocalizedString("Outside the United States", comment: "Dexcom Share server region")
++        case .japan: return LocalizedString("Japan", comment: "Dexcom Share server region")
++        }
++    }
++}
++
++public struct G6ShareCredentials: Equatable {
++    public let username: String
++    public let password: String
++    public let server: G6ShareServer
++
++    public init(username: String, password: String, server: G6ShareServer) {
++        self.username = username
++        self.password = password
++        self.server = server
++    }
++}
++
++/// Keeps the Share password in the keychain. Only the username, server and
++/// receiver serial live in the manager's state, which the host persists
++/// unencrypted.
++struct G6ShareCredentialStore {
++    static let service = "org.nightscout.G6SensorKit.dexcomShare"
++    static let account = "dexcom-share"
++
++    private var query: [String: Any] {
++        [
++            kSecClass as String: kSecClassGenericPassword,
++            kSecAttrService as String: G6ShareCredentialStore.service,
++            kSecAttrAccount as String: G6ShareCredentialStore.account
++        ]
++    }
++
++    func save(_ credentials: G6ShareCredentials) throws {
++        let payload = try JSONSerialization.data(withJSONObject: [
++            "username": credentials.username,
++            "password": credentials.password,
++            "server": credentials.server.rawValue
++        ])
++        var attributes = query
++        attributes[kSecValueData as String] = payload
++        attributes[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
++        SecItemDelete(query as CFDictionary)
++        let status = SecItemAdd(attributes as CFDictionary, nil)
++        guard status == errSecSuccess else {
++            throw G6ShareError.keychain(status)
++        }
++    }
++
++    func load() -> G6ShareCredentials? {
++        var attributes = query
++        attributes[kSecReturnData as String] = true
++        attributes[kSecMatchLimit as String] = kSecMatchLimitOne
++        var item: CFTypeRef?
++        guard SecItemCopyMatching(attributes as CFDictionary, &item) == errSecSuccess,
++              let data = item as? Data,
++              let object = try? JSONSerialization.jsonObject(with: data) as? [String: String],
++              let username = object["username"], let password = object["password"],
++              let server = object["server"].flatMap(G6ShareServer.init(rawValue:))
++        else {
++            return nil
++        }
++        return G6ShareCredentials(username: username, password: password, server: server)
++    }
++
++    func delete() {
++        SecItemDelete(query as CFDictionary)
++    }
++}
++
++/// Receiver serial numbers are letters and digits, such as "SM12345678" or
++/// "PG12345678". Spaces and dashes are dropped and letters upper-cased so a
++/// number copied from the receiver's screen or box works as typed.
++public enum G6ShareReceiverSerial {
++    public static let allowedLength = 6 ... 20
++
++    public static func normalized(_ text: String) -> String? {
++        let serial = text.uppercased().filter { !$0.isWhitespace && $0 != "-" }
++        guard allowedLength.contains(serial.count),
++              serial.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) })
++        else {
++            return nil
++        }
++        return serial
++    }
++}
++
++// MARK: - Client
++
++/// Talks to the Share service for one account. Signs in on demand and
++/// keeps the session id; `sessionId` is nil until the first call.
++final class G6ShareClient {
++    private let credentials: G6ShareCredentials
++    private let session: URLSession
++
++    private(set) var sessionId: String?
++
++    /// Receives one line per request and refusal, for the device log. Never
++    /// carries credentials or the session id.
++    var logHandler: ((String) -> Void)?
++
++    static let userAgent = "Dexcom Share/3.0.2.11 CFNetwork/711.2.23 Darwin/14.0.0"
++
++    init(credentials: G6ShareCredentials, session: URLSession = .shared) {
++        self.credentials = credentials
++        self.session = session
++    }
++
++    // MARK: Sign-in
++
++    /// Authenticates and returns the session id. The service takes the
++    /// account name (an email works) to answer with an account id, and the
++    /// account id with the password to open a session.
++    @discardableResult
++    func signIn() async throws -> String {
++        let accountId: String = try await post("General/AuthenticatePublisherAccount", body: [
++            "accountName": credentials.username,
++            "password": credentials.password,
++            "applicationId": credentials.server.applicationId
++        ])
++        let sessionId: String = try await post("General/LoginPublisherAccountById", body: [
++            "accountId": accountId,
++            "password": credentials.password,
++            "applicationId": credentials.server.applicationId
++        ])
++        guard sessionId != "00000000-0000-0000-0000-000000000000" else {
++            throw G6ShareError.service(code: G6ShareError.passwordInvalid, message: nil)
++        }
++        self.sessionId = sessionId
++        return sessionId
++    }
++
++    func forgetSession() {
++        sessionId = nil
++    }
++
++    private func requireSession() async throws -> String {
++        if let sessionId = sessionId {
++            return sessionId
++        }
++        return try await signIn()
++    }
++
++    // MARK: Uploading
++
++    /// Makes this serial the account's monitored device, replacing whatever
++    /// was registered before.
++    func assignReceiver(serial: String) async throws {
++        let sessionId = try await requireSession()
++        try await postExpectingNothing(
++            "Publisher/ReplacePublisherAccountMonitoredReceiver",
++            query: ["sessionId": sessionId, "serialNumber": serial]
++        )
++    }
++
++    func startRemoteMonitoringSession(serial: String) async throws {
++        let sessionId = try await requireSession()
++        try await postExpectingNothing(
++            "Publisher/StartRemoteMonitoringSession",
++            query: ["sessionId": sessionId, "serialNumber": serial]
++        )
++    }
++
++    func postReadings(_ readings: [G6ShareReading], serial: String) async throws {
++        let sessionId = try await requireSession()
++        try await postExpectingNothing(
++            "Publisher/PostReceiverEgvRecords",
++            query: ["sessionId": sessionId],
++            body: G6ShareClient.readingsPayload(readings, serial: serial)
++        )
++    }
++
++    /// `TA` is what the working uploaders send; the service does not seem to
++    /// use it for anything.
++    static func readingsPayload(_ readings: [G6ShareReading], serial: String) -> [String: Any] {
++        ["SN": serial, "Egvs": readings.map(\.json), "TA": -5]
++    }
++
++    // MARK: Transport
++
++    private func request(_ path: String, query: [String: String], body: [String: Any]?) throws -> URLRequest {
++        var components = URLComponents(
++            url: credentials.server.baseURL.appendingPathComponent(path),
++            resolvingAgainstBaseURL: false
++        )!
++        if !query.isEmpty {
++            components.queryItems = query.map { URLQueryItem(name: $0.key, value: $0.value) }
++        }
++        var request = URLRequest(url: components.url!)
++        request.httpMethod = "POST"
++        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
++        request.setValue("application/json", forHTTPHeaderField: "Accept")
++        request.setValue(G6ShareClient.userAgent, forHTTPHeaderField: "User-Agent")
++        if let body = body {
++            request.httpBody = try JSONSerialization.data(withJSONObject: body)
++        }
++        return request
++    }
++
++    private func send(_ path: String, query: [String: String], body: [String: Any]?) async throws -> Data {
++        let request = try self.request(path, query: query, body: body)
++        let (data, response) = try await session.data(for: request)
++        guard let http = response as? HTTPURLResponse else {
++            logHandler?("\(path): no HTTP response")
++            throw G6ShareError.invalidResponse
++        }
++        guard (200 ..< 300).contains(http.statusCode) else {
++            if let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
++               let code = object["Code"] as? String
++            {
++                let message = object["Message"] as? String ?? ""
++                logHandler?("\(path) refused: \(code) \(message)")
++                throw G6ShareError.service(code: code, message: object["Message"] as? String)
++            }
++            logHandler?("\(path): HTTP \(http.statusCode) \(String(data: data.prefix(200), encoding: .utf8) ?? "")")
++            throw G6ShareError.http(status: http.statusCode)
++        }
++        logHandler?("\(path): OK (\(data.count) bytes)")
++        return data
++    }
++
++    private func post<T>(_ path: String, query: [String: String] = [:], body: [String: Any]? = nil) async throws -> T {
++        let data = try await send(path, query: query, body: body)
++        guard let value = try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed) as? T else {
++            throw G6ShareError.invalidResponse
++        }
++        return value
++    }
++
++    private func postExpectingNothing(_ path: String, query: [String: String] = [:], body: [String: Any]? = nil) async throws {
++        _ = try await send(path, query: query, body: body)
++    }
++}
++
++// MARK: - Uploader
++
++/// What the uploader last did, for the settings screen.
++public struct G6ShareUploadStatus: Equatable {
++    public var lastUploadAt: Date?
++    public var lastError: String?
++    public var lastErrorAt: Date?
++    public var pendingCount: Int = 0
++
++    public init(lastUploadAt: Date? = nil, lastError: String? = nil, lastErrorAt: Date? = nil, pendingCount: Int = 0) {
++        self.lastUploadAt = lastUploadAt
++        self.lastError = lastError
++        self.lastErrorAt = lastErrorAt
++        self.pendingCount = pendingCount
++    }
++}
++
++/// Sends readings to Dexcom Share as they arrive. It posts first and only
++/// signs in, starts a monitoring session or registers the receiver serial as
++/// the account's device when the service refuses for that reason. Readings
++/// that could not be sent wait for the next attempt, up to a day's worth.
++final class G6ShareUploader {
++    private let queue = DispatchQueue(label: "org.nightscout.G6SensorKit.share")
++
++    private let client: G6ShareClient
++    private var pending: [G6ShareReading] = []
++    private var uploadedThrough: Date?
++    /// The serial last registered as the account's device, so a refusal for
++    /// it is not answered by registering it again. Kept until relaunch or a
++    /// new sign-in: if the Dexcom app takes the account's device back, we
++    /// let it rather than taking turns with it.
++    private var assignedSerial: String?
++    private var task: Task<Void, Never>?
++    private(set) var status = G6ShareUploadStatus()
++
++    /// The receiver serial the service knows the readings by. Set through
++    /// `setSerial(_:)`, on `queue`.
++    private var serial: String?
++
++    /// Called on `queue` whenever `status` or `uploadedThrough` changes.
++    var onStatusChange: ((G6ShareUploadStatus, Date?) -> Void)?
++    var onLog: ((String) -> Void)?
++
++    static let maximumPending = 288
++    static let batchSize = 50
++    /// After a refusal that a retry will not fix, wait this long before
++    /// trying again on a new reading.
++    static let errorBackoff: TimeInterval = 15 * 60
++    private var backoffUntil: Date?
++
++    init(client: G6ShareClient, serial: String, uploadedThrough: Date?) {
++        self.client = client
++        self.serial = serial
++        self.uploadedThrough = uploadedThrough
++    }
++
++    deinit {
++        task?.cancel()
++    }
++
++    func setSerial(_ serial: String) {
++        queue.async {
++            guard serial != self.serial else { return }
++            self.serial = serial
++            self.backoffUntil = nil
++            self.uploadIfNeeded()
++        }
++    }
++
++    /// Readings older than a day are not sent: followers only see the last
++    /// day, and a sign-in should not replay a whole history.
++    func enqueue(_ readings: [G6ShareReading]) {
++        guard !readings.isEmpty else { return }
++        queue.async {
++            let cutoff = max(self.uploadedThrough ?? .distantPast, Date().addingTimeInterval(-24 * 60 * 60))
++            let new = readings.filter { $0.date > cutoff && !self.pending.contains($0) }
++            guard !new.isEmpty else { return }
++            self.pending.append(contentsOf: new)
++            self.pending.sort { $0.date < $1.date }
++            if self.pending.count > G6ShareUploader.maximumPending {
++                self.pending.removeFirst(self.pending.count - G6ShareUploader.maximumPending)
++            }
++            self.status.pendingCount = self.pending.count
++            self.onStatusChange?(self.status, self.uploadedThrough)
++            self.uploadIfNeeded()
++        }
++    }
++
++    /// Runs one upload attempt now, e.g. after signing in.
++    func uploadNow() {
++        queue.async {
++            self.backoffUntil = nil
++            self.uploadIfNeeded()
++        }
++    }
++
++    private func uploadIfNeeded() {
++        dispatchPrecondition(condition: .onQueue(queue))
++        guard task == nil, !pending.isEmpty, let serial = serial else { return }
++        if let backoffUntil = backoffUntil, backoffUntil > Date() { return }
++        let batch = Array(pending.prefix(G6ShareUploader.batchSize))
++        task = Task { [weak self] in
++            guard let self = self else { return }
++            let result = await self.upload(batch, serial: serial)
++            self.queue.async {
++                self.task = nil
++                switch result {
++                case .success:
++                    self.pending.removeAll { $0.date <= batch.last!.date }
++                    self.uploadedThrough = max(self.uploadedThrough ?? .distantPast, batch.last!.date)
++                    self.status.lastUploadAt = Date()
++                    self.status.lastError = nil
++                    self.status.lastErrorAt = nil
++                    self.status.pendingCount = self.pending.count
++                    self.onLog?("Uploaded \(batch.count) reading(s) to Dexcom Share")
++                    self.onStatusChange?(self.status, self.uploadedThrough)
++                    self.uploadIfNeeded()
++                case let .failure(error):
++                    self.status.lastError = error.localizedDescription
++                    self.status.lastErrorAt = Date()
++                    self.status.pendingCount = self.pending.count
++                    self.backoffUntil = Date().addingTimeInterval(G6ShareUploader.errorBackoff)
++                    self.onLog?(
++                        "Dexcom Share upload failed: \((error as? G6ShareError)?.logDescription ?? error.localizedDescription)"
++                    )
++                    self.onStatusChange?(self.status, self.uploadedThrough)
++                }
++            }
++        }
++    }
++
++    private enum Recovery {
++        case signIn
++        case startMonitoring
++        case assignReceiver
++    }
++
++    /// Posts, answering each refusal with its recovery, including a refusal of
++    /// a recovery itself (a monitoring session refused because the receiver
++    /// is not registered yet). Each recovery runs once per attempt, except
++    /// that a new registration may need a new monitoring session.
++    private func upload(_ batch: [G6ShareReading], serial: String) async -> Result<Void, Error> {
++        var attempted: Set<Recovery> = []
++        var next: Recovery?
++        while true {
++            do {
++                if let recovery = next {
++                    next = nil
++                    try await perform(recovery, serial: serial)
++                    if recovery == .assignReceiver {
++                        attempted.remove(.startMonitoring)
++                    }
++                    continue
++                }
++                try await post(batch, serial: serial)
++                return .success(())
++            } catch let error as G6ShareError {
++                guard let recovery = recovery(for: error, serial: serial), attempted.insert(recovery).inserted else {
++                    return .failure(error)
++                }
++                next = recovery
++            } catch {
++                return .failure(error)
++            }
++        }
++    }
++
++    private func recovery(for error: G6ShareError, serial: String) -> Recovery? {
++        if error.isSessionExpired {
++            return .signIn
++        }
++        if error.serviceCode == G6ShareError.monitoringSessionNotActive {
++            return .startMonitoring
++        }
++        if error.isReceiverRefused, assignedSerial != serial {
++            return .assignReceiver
++        }
++        return nil
++    }
++
++    private func perform(_ recovery: Recovery, serial: String) async throws {
++        switch recovery {
++        case .signIn:
++            client.forgetSession()
++            try await client.signIn()
++        case .startMonitoring:
++            do {
++                try await client.startRemoteMonitoringSession(serial: serial)
++            } catch let error as G6ShareError where error.isMonitoringSessionAlreadyActive {
++                // Started by someone else in the meantime; fine.
++            }
++        case .assignReceiver:
++            onLog?("Registering receiver \(serial) as the Dexcom Share device")
++            try await client.assignReceiver(serial: serial)
++            assignedSerial = serial
++        }
++    }
++
++    private func post(_ batch: [G6ShareReading], serial: String) async throws {
++        do {
++            try await client.postReadings(batch, serial: serial)
++        } catch let error as G6ShareError where error.serviceCode == G6ShareError.duplicateEgvPosted {
++            // Already there; as good as sent.
++        }
++    }
++}
+diff --git a/G6SensorKit/G6SensorKitUI/G6UICoordinator.swift b/G6SensorKit/G6SensorKitUI/G6UICoordinator.swift
+index b91e6ae..e5dcc3d 100644
+--- a/G6SensorKit/G6SensorKitUI/G6UICoordinator.swift
++++ b/G6SensorKit/G6SensorKitUI/G6UICoordinator.swift
+@@ -32,6 +32,7 @@ enum G6UIScreen {
+     case transmitterDetails
+     case batteryDetails
+     case sensorLifeSettings
++    case shareUpload
+ 
+     /// Persisted resume marker for onboarding screens.
+     var setupStep: G6SetupStep? {
+@@ -444,6 +445,7 @@ public class G6UICoordinator: UINavigationController, CGMManagerOnboarding, Comp
+                         toTransmitterDetails: { [weak self] in self?.navigateTo(.transmitterDetails) },
+                         toBatteryDetails: { [weak self] in self?.navigateTo(.batteryDetails) },
+                         toSensorLifeSettings: { [weak self] in self?.navigateTo(.sensorLifeSettings) },
++                        toShareUpload: { [weak self] in self?.navigateTo(.shareUpload) },
+                         toPlacementGuide: { [weak self] in self?.navigateTo(.placementGuide) },
+                         didRequestDeletion: { [weak self] in self?.deleteCGM() },
+                         didFinish: { [weak self] in
+@@ -484,6 +486,15 @@ public class G6UICoordinator: UINavigationController, CGMManagerOnboarding, Comp
+                 rootView: G6SensorLifeSettingsView(cgmManager: cgmManager),
+                 title: LocalizedString("Session Length", comment: "Navigation title for sensor life settings")
+             )
++
++        case .shareUpload:
++            guard let cgmManager = cgmManager else {
++                return UIViewController()
++            }
++            return hostingController(
++                rootView: G6ShareUploadSettingsView(cgmManager: cgmManager),
++                title: LocalizedString("Dexcom Share", comment: "Navigation title for Share upload settings")
++            )
+         }
+     }
+ 
+diff --git a/G6SensorKit/G6SensorKitUI/Views/G6DetailViews.swift b/G6SensorKit/G6SensorKitUI/Views/G6DetailViews.swift
+index 9f530d6..ebefedb 100644
+--- a/G6SensorKit/G6SensorKitUI/Views/G6DetailViews.swift
++++ b/G6SensorKit/G6SensorKitUI/Views/G6DetailViews.swift
+@@ -986,3 +986,290 @@ struct G6SensorLifeSettingsView: View {
+         stagedDays = nil
+     }
+ }
++
++// MARK: - Dexcom Share upload
++
++final class G6ShareUploadViewModel: ObservableObject, G6CGMManagerObserver {
++    let cgmManager: G6CGMManager
++
++    @Published private(set) var state: G6CGMManagerState
++    @Published private(set) var status: G6ShareUploadStatus
++
++    init(cgmManager: G6CGMManager) {
++        self.cgmManager = cgmManager
++        state = cgmManager.state
++        status = cgmManager.shareUploadStatus
++        cgmManager.addStateObserver(self)
++    }
++
++    func g6CGMManagerDidUpdateState(_ manager: G6CGMManager) {
++        DispatchQueue.main.async {
++            self.state = manager.state
++            self.status = manager.shareUploadStatus
++        }
++    }
++}
++
++/// Uploading to Dexcom Share, so followers keep seeing readings in the
++/// Dexcom Follow app without the Dexcom app on this phone. Direct mode only:
++/// in passive mode the Dexcom app uploads itself.
++///
++/// Share posts readings under the serial number of a Dexcom receiver, and a
++/// G6 transmitter has none that Share accepts, so the user enters one, as
++/// in xDrip4iOS.
++struct G6ShareUploadSettingsView: View {
++
++    @StateObject private var viewModel: G6ShareUploadViewModel
++
++    @Environment(\.guidanceColors) private var guidanceColors
++    @Environment(\.appName) private var appName
++
++    @State private var username = ""
++    @State private var password = ""
++    @State private var server: G6ShareServer = .us
++    @State private var serialEntry = ""
++    @State private var isSigningIn = false
++    @State private var errorMessage: String?
++    @State private var serialMessage: String?
++    @State private var showingSignOutConfirmation = false
++
++    init(cgmManager: G6CGMManager) {
++        _viewModel = StateObject(wrappedValue: G6ShareUploadViewModel(cgmManager: cgmManager))
++    }
++
++    private var isSignedIn: Bool {
++        viewModel.state.shareUsername != nil
++    }
++
++    private var canSignIn: Bool {
++        !username.trimmingCharacters(in: .whitespaces).isEmpty && !password.isEmpty
++            && G6ShareReceiverSerial.normalized(serialEntry) != nil && !isSigningIn
++    }
++
++    private var serialChanged: Bool {
++        guard let serial = G6ShareReceiverSerial.normalized(serialEntry) else {
++            return !serialEntry.isEmpty
++        }
++        return serial != viewModel.state.shareReceiverSerial
++    }
++
++    var body: some View {
++        List {
++            if viewModel.state.passiveModeEnabled {
++                Section {
++                    Text(LocalizedString("Uploads run in direct mode only. In passive mode, the Dexcom app uploads to Dexcom Share.", comment: "Share upload notice in passive mode"))
++                        .foregroundColor(.secondary)
++                }
++            }
++
++            if isSignedIn {
++                accountSection
++                serialSection
++                statusSection
++                signOutSection
++            } else {
++                introductionSection
++                credentialsSection
++                serialSection
++                signInSection
++            }
++        }
++        .insetGroupedListStyle()
++        .onAppear {
++            if serialEntry.isEmpty {
++                serialEntry = viewModel.state.shareReceiverSerial ?? ""
++            }
++        }
++    }
++
++    // MARK: Signed out
++
++    private var introductionSection: some View {
++        Section {
++            VStack(alignment: .leading, spacing: 8) {
++                Text(String(format: LocalizedString("%1$@ can send readings to Dexcom Share, so followers keep seeing your glucose in the Dexcom Follow app while %1$@ connects to the transmitter directly.", comment: "Share upload explanation (1: app name)"), appName))
++                    .fixedSize(horizontal: false, vertical: true)
++                Text(LocalizedString("Sign in with the Dexcom account your followers follow. The password is kept in the keychain on this phone only.", comment: "Share upload: which account, where the password goes"))
++                    .font(.footnote)
++                    .foregroundColor(.secondary)
++                    .fixedSize(horizontal: false, vertical: true)
++            }
++            .padding(.vertical, 4)
++        }
++    }
++
++    private var credentialsSection: some View {
++        Section {
++            TextField(LocalizedString("Username or email", comment: "Share sign-in field placeholder"), text: $username)
++                .textContentType(.username)
++                .textInputAutocapitalization(.never)
++                .autocorrectionDisabled()
++            SecureField(LocalizedString("Password", comment: "Share sign-in field placeholder"), text: $password)
++                .textContentType(.password)
++            Picker(LocalizedString("Region", comment: "Share sign-in server picker label"), selection: $server) {
++                ForEach(G6ShareServer.allCases, id: \.self) { server in
++                    Text(server.localizedName).tag(server)
++                }
++            }
++        } header: {
++            Text(LocalizedString("Dexcom Account", comment: "Section header for the Share account"))
++        }
++    }
++
++    private var signInSection: some View {
++        Section {
++            Button(action: signIn) {
++                HStack {
++                    Text(LocalizedString("Sign In", comment: "Button title to sign in to Dexcom Share"))
++                    if isSigningIn {
++                        Spacer()
++                        SwiftUI.ProgressView()
++                    }
++                }
++            }
++            .disabled(!canSignIn)
++        } footer: {
++            if let errorMessage = errorMessage {
++                Text(errorMessage)
++                    .foregroundColor(guidanceColors.critical)
++            }
++        }
++    }
++
++    // MARK: Receiver serial
++
++    private var serialSection: some View {
++        Section {
++            TextField(LocalizedString("Serial number, such as SM12345678", comment: "Receiver serial field placeholder"), text: $serialEntry)
++                .textInputAutocapitalization(.characters)
++                .autocorrectionDisabled()
++            if isSignedIn, serialChanged {
++                Button(LocalizedString("Save Serial Number", comment: "Button to save a changed receiver serial")) {
++                    saveSerial()
++                }
++            }
++        } header: {
++            Text(LocalizedString("Dexcom Receiver Serial Number", comment: "Section header for the receiver serial"))
++        } footer: {
++            VStack(alignment: .leading, spacing: 6) {
++                Text(LocalizedString("Dexcom Share keeps readings under the serial number of a Dexcom receiver. Enter the serial number from the back of a Dexcom receiver or from its box. The receiver itself is not used.", comment: "Footer explaining the receiver serial"))
++                Text(LocalizedString("Do not upload to the same account from the Dexcom app at the same time. Dexcom Share accepts one device per account.", comment: "Footer warning about uploading from two apps"))
++                if let serialMessage = serialMessage {
++                    Text(serialMessage)
++                        .foregroundColor(guidanceColors.critical)
++                }
++            }
++        }
++    }
++
++    // MARK: Signed in
++
++    private var accountSection: some View {
++        Section {
++            LabeledValueView(
++                label: LocalizedString("Account", comment: "Row label for the signed-in Dexcom Share account"),
++                value: viewModel.state.shareUsername
++            )
++            LabeledValueView(
++                label: LocalizedString("Region", comment: "Row label for the Dexcom Share region"),
++                value: viewModel.state.shareServer?.localizedName
++            )
++        } header: {
++            Text(LocalizedString("Dexcom Account", comment: "Section header for the Share account"))
++        }
++    }
++
++    private var statusSection: some View {
++        Section {
++            if let lastUploadAt = viewModel.status.lastUploadAt {
++                LabeledValueView(
++                    label: LocalizedString("Last Upload", comment: "Row label for the last Dexcom Share upload time"),
++                    value: DateFormatter.localizedString(from: lastUploadAt, dateStyle: .short, timeStyle: .short)
++                )
++            }
++            if viewModel.status.pendingCount > 0 {
++                LabeledValueView(
++                    label: LocalizedString("Waiting to Upload", comment: "Row label for readings not uploaded yet"),
++                    value: String(viewModel.status.pendingCount)
++                )
++            }
++            if let error = viewModel.status.lastError {
++                HStack(alignment: .top, spacing: 10) {
++                    Image(systemName: "exclamationmark.triangle.fill")
++                        .foregroundStyle(guidanceColors.critical)
++                    VStack(alignment: .leading, spacing: 2) {
++                        Text(LocalizedString("Upload Problem", comment: "Title of the Dexcom Share upload error notice"))
++                            .fontWeight(.heavy)
++                        Text(error + (viewModel.status.lastErrorAt.map { " (" + DateFormatter.localizedString(from: $0, dateStyle: .none, timeStyle: .short) + ")" } ?? ""))
++                            .foregroundStyle(.secondary)
++                    }
++                }
++            } else if viewModel.status.lastUploadAt == nil, !viewModel.state.passiveModeEnabled {
++                Text(LocalizedString("Waiting for the first reading to upload.", comment: "Dexcom Share status before the first upload"))
++                    .foregroundColor(.secondary)
++            }
++        } header: {
++            Text(LocalizedString("Uploads", comment: "Section header for Dexcom Share upload status"))
++        }
++    }
++
++    private var signOutSection: some View {
++        Section {
++            Button(action: { showingSignOutConfirmation = true }) {
++                Text(LocalizedString("Sign Out", comment: "Button title to sign out of Dexcom Share"))
++                    .foregroundColor(guidanceColors.critical)
++            }
++            .confirmationDialog(
++                LocalizedString("Stop uploading to Dexcom Share?", comment: "Confirmation title for signing out of Dexcom Share"),
++                isPresented: $showingSignOutConfirmation,
++                titleVisibility: .visible
++            ) {
++                Button(LocalizedString("Sign Out", comment: "Button title to sign out of Dexcom Share"), role: .destructive) {
++                    viewModel.cgmManager.signOutOfShare()
++                    serialEntry = ""
++                }
++            } message: {
++                Text(LocalizedString("Followers stop getting new readings from this app. The password is removed from this phone.", comment: "Confirmation message for signing out of Dexcom Share"))
++            }
++        }
++    }
++
++    // MARK: Actions
++
++    private func signIn() {
++        let credentials = G6ShareCredentials(
++            username: username.trimmingCharacters(in: .whitespaces),
++            password: password,
++            server: server
++        )
++        let serial = serialEntry
++        isSigningIn = true
++        errorMessage = nil
++        serialMessage = nil
++        Task {
++            do {
++                try await viewModel.cgmManager.signInToShare(credentials, receiverSerial: serial)
++                await MainActor.run {
++                    isSigningIn = false
++                    password = ""
++                    serialEntry = viewModel.cgmManager.state.shareReceiverSerial ?? serialEntry
++                }
++            } catch {
++                await MainActor.run {
++                    isSigningIn = false
++                    errorMessage = error.localizedDescription
++                }
++            }
++        }
++    }
++
++    private func saveSerial() {
++        do {
++            try viewModel.cgmManager.setShareReceiverSerial(serialEntry)
++            serialEntry = viewModel.cgmManager.state.shareReceiverSerial ?? serialEntry
++            serialMessage = nil
++        } catch {
++            serialMessage = error.localizedDescription
++        }
++    }
++}
+diff --git a/G6SensorKit/G6SensorKitUI/Views/G6SettingsView.swift b/G6SensorKit/G6SensorKitUI/Views/G6SettingsView.swift
+index 70c885a..144fcf3 100644
+--- a/G6SensorKit/G6SensorKitUI/Views/G6SettingsView.swift
++++ b/G6SensorKit/G6SensorKitUI/Views/G6SettingsView.swift
+@@ -23,6 +23,7 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
+     let toTransmitterDetails: () -> Void
+     let toBatteryDetails: () -> Void
+     let toSensorLifeSettings: () -> Void
++    let toShareUpload: () -> Void
+     let toPlacementGuide: () -> Void
+     let didRequestDeletion: () -> Void
+     let didFinish: () -> Void
+@@ -34,6 +35,7 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
+         toTransmitterDetails: @escaping () -> Void,
+         toBatteryDetails: @escaping () -> Void,
+         toSensorLifeSettings: @escaping () -> Void,
++        toShareUpload: @escaping () -> Void,
+         toPlacementGuide: @escaping () -> Void,
+         didRequestDeletion: @escaping () -> Void,
+         didFinish: @escaping () -> Void
+@@ -43,6 +45,7 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
+         self.toTransmitterDetails = toTransmitterDetails
+         self.toBatteryDetails = toBatteryDetails
+         self.toSensorLifeSettings = toSensorLifeSettings
++        self.toShareUpload = toShareUpload
+         self.toPlacementGuide = toPlacementGuide
+         self.didRequestDeletion = didRequestDeletion
+         self.didFinish = didFinish
+@@ -288,6 +291,9 @@ struct G6SettingsView: View {
+             }
+             sensorSection
+             transmitterSection
++            if !viewModel.state.passiveModeEnabled {
++                shareSection
++            }
+             if viewModel.showsWatchDirectRead {
+                 watchDirectReadSection
+             }
+@@ -904,6 +910,34 @@ struct G6SettingsView: View {
+         .buttonStyle(G6RowButtonStyle())
+     }
+ 
++    // MARK: - Dexcom Share
++
++    /// Direct mode only: in passive mode the Dexcom app uploads itself.
++    private var shareSection: some View {
++        Section {
++            navRow(
++                LocalizedString("Upload to Dexcom Share", comment: "Row to Share upload settings"),
++                value: shareUploadValue,
++                valueColor: viewModel.state.shareLastError != nil ? guidanceColors.critical : nil,
++                action: viewModel.toShareUpload
++            )
++        } header: {
++            Text(LocalizedString("Dexcom Share", comment: "Settings section: Dexcom Share"))
++        } footer: {
++            Text(LocalizedString("Lets followers see your readings in the Dexcom Follow app.", comment: "Footer of the Dexcom Share settings section"))
++        }
++    }
++
++    private var shareUploadValue: String {
++        guard viewModel.state.isShareUploadConfigured else {
++            return LocalizedString("Off", comment: "Value when Share upload is off")
++        }
++        if viewModel.state.shareLastError != nil {
++            return LocalizedString("Problem", comment: "Value when Share upload has a problem")
++        }
++        return LocalizedString("On", comment: "Value when Share upload is on")
++    }
++
+     // MARK: - Apple Watch
+ 
+     /// The watch reads the transmitter itself, on a slot the phone does not use.
+diff --git a/G6SensorKit/Sources/G6SensorCore/Session/PassiveTransmitterSession.swift b/G6SensorKit/Sources/G6SensorCore/Session/PassiveTransmitterSession.swift
+index 3cf1256..58d9958 100644
+--- a/G6SensorKit/Sources/G6SensorCore/Session/PassiveTransmitterSession.swift
++++ b/G6SensorKit/Sources/G6SensorCore/Session/PassiveTransmitterSession.swift
+@@ -38,6 +38,19 @@ import os.log
+ 
+ public final class PassiveTransmitterSession: TransmitterSessioning {
+ 
++    /// Posted when a connection to the transmitter ends, after the readings it
++    /// delivered have been passed to the delegate. A host can use it to look
++    /// for a missed reading elsewhere (Dexcom Share) right away, instead of
++    /// waiting five minutes for the next connection.
++    ///
++    /// `userInfo[connectionDidEndReceivedGlucoseKey]` (Bool) is true when the
++    /// connection delivered a glucose frame. `userInfo[connectionDidEndSessionKey]`
++    /// (String) labels the connection for logs, such as "C12". Posted on a
++    /// private queue; hop off it quickly.
++    public static let connectionDidEndNotification = Notification.Name("org.nightscout.G6SensorKit.PassiveConnectionDidEnd")
++    public static let connectionDidEndReceivedGlucoseKey = "receivedGlucose"
++    public static let connectionDidEndSessionKey = "session"
++
+     /// The ID of the transmitter to connect to
+     public var ID: String {
+         return id.id
+@@ -65,6 +78,15 @@ public final class PassiveTransmitterSession: TransmitterSessioning {
+ 
+     private let controlSubscription = Locked(ControlSubscription())
+ 
++    /// The live connection, for `connectionDidEndNotification`.
++    private struct ConnectionRecord {
++        var number = 0
++        var isOpen = false
++        var receivedGlucose = false
++    }
++
++    private let connectionRecord = Locked(ConnectionRecord())
++
+     /// Ask the transmitter's version once (see the header). The manager sets
+     /// it while the lifetime is unknown; a reply clears it.
+     public var needsVersionRead: Bool {
+@@ -87,10 +109,11 @@ public final class PassiveTransmitterSession: TransmitterSessioning {
+         connection.delegate = self
+     }
+ 
+-    /// Starts (or resumes) looking for the transmitter. Idempotent.
++    /// Starts (or resumes) looking for the transmitter. Idempotent: the host
++    /// calls this about once a minute, so it leaves a pending connection alone.
+     public func start() {
+         connection.stayConnected = true
+-        connection.scanForPeripheral()
++        connection.resumeScanning()
+     }
+ 
+     /// Stops the reconnect loop and drops any live connection.
+@@ -176,6 +199,12 @@ extension PassiveTransmitterSession: TransmitterConnectionDelegate {
+             self.delegate?.transmitterSessionDidConnect(self)
+         }
+ 
++        connectionRecord.mutate { record in
++            record.number += 1
++            record.isOpen = true
++            record.receivedGlucose = false
++        }
++
+         controlSubscription.value = ControlSubscription(peripheralManager: peripheralManager)
+ 
+         peripheralManager.perform { (peripheral) in
+@@ -269,10 +298,34 @@ extension PassiveTransmitterSession: TransmitterConnectionDelegate {
+             return false
+         }
+         if sawGlucose {
++            connectionRecord.mutate { $0.receivedGlucose = true }
+             readVersionIfNeeded()
+         }
+     }
+ 
++    func transmitterConnectionDidDisconnect(_ connection: TransmitterConnection) {
++        var ended: ConnectionRecord?
++        connectionRecord.mutate { record in
++            guard record.isOpen else { return }
++            ended = record
++            record.isOpen = false
++        }
++        guard let ended = ended else { return }
++
++        // After the events already queued, so the host has the connection's
++        // readings before it hears that the connection ended.
++        delegateQueue.async {
++            NotificationCenter.default.post(
++                name: Self.connectionDidEndNotification,
++                object: self,
++                userInfo: [
++                    Self.connectionDidEndSessionKey: "C\(ended.number)",
++                    Self.connectionDidEndReceivedGlucoseKey: ended.receivedGlucose,
++                ]
++            )
++        }
++    }
++
+     /// The one write of a passive session: after a glucose frame, so the
+     /// other client has had its reading and the link is the encrypted one
+     /// its bonded login set up. The reply also reaches the other client,
+diff --git a/G6SensorKit/Sources/G6SensorCore/Transport/TransmitterConnection.swift b/G6SensorKit/Sources/G6SensorCore/Transport/TransmitterConnection.swift
+index ef56657..b9b29f1 100644
+--- a/G6SensorKit/Sources/G6SensorCore/Transport/TransmitterConnection.swift
++++ b/G6SensorKit/Sources/G6SensorCore/Transport/TransmitterConnection.swift
+@@ -62,6 +62,14 @@ protocol TransmitterConnectionDelegate: AnyObject {
+     /// Unsolicited data on the authentication characteristic. Only passive
+     /// sessions listen to this, to observe another client authenticating.
+     func transmitterConnection(_ connection: TransmitterConnection, didReceiveAuthenticationResponse response: Data)
++
++    /// The link to the peripheral dropped, for any reason. Called on the
++    /// connection's queue, before the reconnect loop schedules the next scan.
++    func transmitterConnectionDidDisconnect(_ connection: TransmitterConnection)
++}
++
++extension TransmitterConnectionDelegate {
++    func transmitterConnectionDidDisconnect(_ connection: TransmitterConnection) {}
+ }
+ 
+ 
+@@ -160,6 +168,30 @@ class TransmitterConnection: NSObject {
+         }
+     }
+ 
++    /// Re-arms the connection for a caller that runs periodically (the host's
++    /// fetch timer, about once a minute while the app is awake).
++    ///
++    /// Unlike `scanForPeripheral()`, it does not ask CoreBluetooth to connect
++    /// again while a connection is already pending. A pending connect never
++    /// times out, so a second `connect()` adds nothing while the link is down,
++    /// and if it lands in the instant the link comes up, CoreBluetooth reports
++    /// a second `didConnect` and the session sets itself up a second time in
++    /// the middle of the other client's exchange. The state check and the
++    /// decision happen in one `managerQueue` block, so a `didConnect` cannot
++    /// land between them.
++    func resumeScanning() {
++        dispatchPrecondition(condition: .notOnQueue(managerQueue))
++
++        managerQueue.sync {
++            if case .connecting = self.peripheral?.state ?? .disconnected {
++                self.log.debug("Connection already pending; not connecting again")
++                return
++            }
++
++            self.managerQueue_scanForPeripheral()
++        }
++    }
++
+     func disconnect() {
+         dispatchPrecondition(condition: .notOnQueue(managerQueue))
+ 
+@@ -318,6 +350,8 @@ extension TransmitterConnection: CBCentralManagerDelegate {
+             }
+         }
+ 
++        delegate?.transmitterConnectionDidDisconnect(self)
++
+         if stayConnected {
+             scanAfterDelay()
+         }
