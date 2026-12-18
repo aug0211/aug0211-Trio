@@ -14,6 +14,7 @@ struct NotificationsView: BaseView {
 
     @ObservedObject var state: Settings.StateModel
     @State var notificationsDisabled = false
+    @ObservedObject private var glucoseAlertsStore = GlucoseAlertsStore.shared
     @State var showAlert = false
     @State private var showSnoozeSheet = false
     @State private var shouldDisplayHint: Bool = false
@@ -49,8 +50,19 @@ struct NotificationsView: BaseView {
                         .frame(maxWidth: .infinity, alignment: .center)
                         .buttonStyle(.bordered)
                     }.padding(.vertical)
+
+                    Toggle("All Alarms Off on This Phone", isOn: allAlarmsOff)
                 }
             ).listRowBackground(Color.chart)
+
+            if glucoseAlertsStore.configuration.allAlarmsOff {
+                Section {
+                    Text(
+                        "No Trio alarm reaches this phone or its watch: no notification, sound, vibration or alarm, for glucose, pump, CGM or Not Looping, Critical ones included. Alarms are still logged. Use this only when followers get alarms on their own devices."
+                    )
+                    .foregroundStyle(.red)
+                }.listRowBackground(Color.chart)
+            }
 
             Section(
                 header: Text("Manage iOS Preferences"),
@@ -122,6 +134,18 @@ struct NotificationsView: BaseView {
 }
 
 extension NotificationsView {
+    private var allAlarmsOff: Binding<Bool> {
+        Binding(
+            get: { glucoseAlertsStore.configuration.allAlarmsOff },
+            set: { isOff in
+                glucoseAlertsStore.configuration.allAlarmsOff = isOff
+                if isOff {
+                    resolver.resolve(TrioAlertManager.self)?.silenceAllAlarms()
+                }
+            }
+        )
+    }
+
     func notificationReminder() -> Alert {
         Alert(
             title: Text("\u{2757} Notifications are Required"),

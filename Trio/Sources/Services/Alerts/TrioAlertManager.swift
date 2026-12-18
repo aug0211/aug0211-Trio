@@ -48,6 +48,14 @@ protocol TrioAlertManager: AnyObject {
     var modalScheduler: TrioModalAlertScheduler { get }
 
     func soundURL(for alert: Alert) -> URL?
+
+    /// Ends every alarm already scheduled or showing: called when All Alarms Off on This Phone
+    /// is turned on.
+    func silenceAllAlarms()
+}
+
+extension TrioAlertManager {
+    func silenceAllAlarms() {}
 }
 
 final class BaseTrioAlertManager: TrioAlertManager, Injectable {
@@ -227,8 +235,20 @@ final class BaseTrioAlertManager: TrioAlertManager, Injectable {
 
     // MARK: - Issue / Retract
 
+    /// All Alarms Off on This Phone (`GlucoseAlertConfiguration.allAlarmsOff`).
+    private var allAlarmsOff: Bool {
+        GlucoseAlertsStore.shared.configuration.allAlarmsOff
+    }
+
     func issueAlert(_ alert: Alert) {
         info(.alerts, "Alert \(alert.identifier.value) issued, level \(alert.interruptionLevel)")
+
+        // Before anything that could show, sound or vibrate: no notification, no in-app banner,
+        // no AlarmKit alarm, no vibration.
+        guard !allAlarmsOff else {
+            debug(.alerts, "Alert \(alert.identifier.value) dropped, all alarms are off on this phone")
+            return
+        }
 
         let now = Date()
         let fireDate: Date
@@ -346,6 +366,7 @@ final class BaseTrioAlertManager: TrioAlertManager, Injectable {
     /// termination at OS level), the throttler (a genuine producer re-issue
     /// must still deliver fully), and critical audio.
     func replayUnacknowledgedAlerts() {
+        guard !allAlarmsOff else { return }
         let now = Date()
         let entries = AlertColdStartReplay.newestPerIdentifier(
             alertHistoryStorage.unacknowledgedAlertsWithinLast24Hours()
@@ -648,7 +669,32 @@ extension BaseTrioAlertManager: TrioModalAlertResponder, TrioUserNotificationAle
     }
 
     func alertDidFire(_ alert: Alert) {
+        guard !allAlarmsOff else { return }
         playCriticalAudioFallbackIfNeeded(alert, muted: muter.shouldMute(at: Date()))
+    }
+
+    /// Turning All Alarms Off on This Phone on also ends what is already there: scheduled and
+    /// delivered notifications, banners, AlarmKit alarms and the in-app vibration.
+    func silenceAllAlarms() {
+        info(.alerts, "All alarms turned off on this phone; clearing scheduled and showing alarms")
+        let identifiers = queue.sync { () -> [Alert.Identifier] in
+            let identifiers = Array(liveAlerts.keys)
+            liveAlerts.removeAll()
+            return identifiers
+        }
+        let center = UNUserNotificationCenter.current()
+        center.removeAllPendingNotificationRequests()
+        center.removeAllDeliveredNotifications()
+        for identifier in identifiers {
+            modalScheduler.unschedule(identifier: identifier)
+            throttler.reset(identifier: identifier)
+        }
+        Task { @MainActor in
+            criticalAudioOwner = nil
+            criticalAudioPlayer?.stop()
+            if alarmScheduler == nil { alarmScheduler = CriticalAlertAlarmScheduler() }
+            alarmScheduler?.cancelAllAlarms()
+        }
     }
 
     func isAlertActive(identifier: Alert.Identifier) -> Bool {

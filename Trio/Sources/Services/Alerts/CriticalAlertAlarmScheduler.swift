@@ -136,6 +136,25 @@ final class CriticalAlertAlarmScheduler {
         #endif
     }
 
+    /// Cancels or stops every AlarmKit alarm Trio has, scheduled or ringing.
+    func cancelAllAlarms() {
+        guard #available(iOS 26, *) else { return }
+        #if canImport(AlarmKit)
+            do {
+                for alarm in try AlarmManager.shared.alarms {
+                    if alarm.state == .alerting {
+                        try? AlarmManager.shared.stop(id: alarm.id)
+                    } else {
+                        try? AlarmManager.shared.cancel(id: alarm.id)
+                    }
+                }
+                debug(.alerts, "All AlarmKit alarms cancelled")
+            } catch let cancelError {
+                warning(.alerts, "Cancelling AlarmKit alarms failed", error: cancelError)
+            }
+        #endif
+    }
+
     /// Cancel/stop the AlarmKit alarm scheduled for the given alert, if any.
     func cancelAlarm(for identifier: Alert.Identifier) {
         guard #available(iOS 26, *) else { return }

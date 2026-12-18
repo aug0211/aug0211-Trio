@@ -131,93 +131,6 @@
         }
       }
     },
-    "Check and Save" : {
-
-    },
-    "Could not reach Dexcom Share. Check the internet connection and the server." : {
-
-    },
-    "Could not remove the login: %@" : {
-
-    },
-    "Could not save the login: %@" : {
-
-    },
-    "Dexcom Share did not accept this username and password." : {
-
-    },
-    "Dexcom Share Fallback" : {
-
-    },
-    "Dexcom Share Login" : {
-
-    },
-    "Dexcom Share refused the sign-in (%@)." : {
-
-    },
-    "Japan and Asia-Pacific" : {
-
-    },
-    "Login removed." : {
-
-    },
-    "Login saved for %@" : {
-
-    },
-    "No login saved. Readings Bluetooth misses are not recovered from Dexcom Share." : {
-
-    },
-    "Outside the United States" : {
-
-    },
-    "Password" : {
-
-    },
-    "Readings Bluetooth misses will no longer be recovered from Dexcom Share." : {
-
-    },
-    "Remove Login" : {
-
-    },
-    "Remove the Dexcom Share login?" : {
-
-    },
-    "Save Without Checking" : {
-
-    },
-    "Saved without checking." : {
-
-    },
-    "Saved, but Dexcom Share has no reading from the last 30 minutes. Check that sharing is on in the Dexcom app." : {
-
-    },
-    "Saved. Newest reading on Dexcom Share: %@." : {
-
-    },
-    "Server" : {
-
-    },
-    "Signed in, but Dexcom Share's reply could not be read." : {
-
-    },
-    "Too many sign-in attempts. Dexcom Share has locked the account for a while; try again later." : {
-
-    },
-    "United States" : {
-
-    },
-    "Urgent Low is off. Trio will not alert for urgent lows, on this phone or on the watch. Turn it off only if another app alerts for urgent lows." : {
-
-    },
-    "Use the Dexcom account the Dexcom app on this phone is signed in to, the one that shares readings, not a follower's account. Sharing must be on in the Dexcom app. Trio only reads from Dexcom Share; it never uploads." : {
-
-    },
-    "Username" : {
-
-    },
-    "With the Dexcom app running alongside Trio, recovers readings Bluetooth misses from Dexcom Share." : {
-
-    },
     "\n\nTap 'Add' to continue with selected amount." : {
       "comment" : "Alert to confirm bolus amount to add",
       "extractionState" : "manual",
@@ -47147,6 +47060,9 @@
         }
       }
     },
+    "All Alarms Off on This Phone" : {
+
+    },
     "All entries you made during Onboarding will be saved automatically when you complete the wizard." : {
       "localizations" : {
         "bg" : {
@@ -88894,6 +88810,9 @@
         }
       }
     },
+    "Check and Save" : {
+
+    },
     "Check Cannula" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -102818,6 +102737,12 @@
         }
       }
     },
+    "Could not reach Dexcom Share. Check the internet connection and the server." : {
+
+    },
+    "Could not remove the login: %@" : {
+
+    },
     "Could not render the PDF content." : {
       "comment" : "Error message when rendering the PDF content fails.",
       "localizations" : {
@@ -103079,6 +103004,9 @@
           }
         }
       }
+    },
+    "Could not save the login: %@" : {
+
     },
     "Couldn't Delete Report" : {
       "localizations" : {
@@ -125309,6 +125237,18 @@
           }
         }
       }
+    },
+    "Dexcom Share did not accept this username and password." : {
+
+    },
+    "Dexcom Share Fallback" : {
+
+    },
+    "Dexcom Share Login" : {
+
+    },
+    "Dexcom Share refused the sign-in (%@)." : {
+
     },
     "Diabetes Data as Calendar Event" : {
       "localizations" : {
@@ -203598,6 +203538,9 @@
         }
       }
     },
+    "Japan and Asia-Pacific" : {
+
+    },
     "Just be aware: if you force quit the app before finishing onboarding, your progress will not be saved." : {
       "localizations" : {
         "bg" : {
@@ -214763,6 +214706,12 @@
           }
         }
       }
+    },
+    "Login removed." : {
+
+    },
+    "Login saved for %@" : {
+
     },
     "Long-press the + button on the home screen to enact a quick-pick treatment." : {
       "comment" : "Long-press the + button on the home screen to enact a quick-pick treatment.",
@@ -243088,6 +243037,9 @@
         }
       }
     },
+    "No login saved. Readings Bluetooth misses are not recovered from Dexcom Share." : {
+
+    },
     "No logs available" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -245720,6 +245672,9 @@
           }
         }
       }
+    },
+    "No Trio alarm reaches this phone or its watch: no notification, sound, vibration or alarm, for glucose, pump, CGM or Not Looping, Critical ones included. Alarms are still logged. Use this only when followers get alarms on their own devices." : {
+
     },
     "No URL available" : {
       "localizations" : {
@@ -262012,6 +261967,9 @@
         }
       }
     },
+    "Outside the United States" : {
+
+    },
     "Override" : {
       "localizations" : {
         "bg" : {
@@ -266101,6 +266059,9 @@
           }
         }
       }
+    },
+    "Password" : {
+
     },
     "Past 24 Hours " : {
       "comment" : "Duration displayed in statPanel",
@@ -284784,6 +284745,9 @@
         }
       }
     },
+    "Readings Bluetooth misses will no longer be recovered from Dexcom Share." : {
+
+    },
     "Readings per Day" : {
       "localizations" : {
         "bg" : {
@@ -288705,6 +288669,9 @@
         }
       }
     },
+    "Remove Login" : {
+
+    },
     "Remove one serving" : {
       "comment" : "A label for a button that removes one serving of a selected meal from a new meal.",
       "localizations" : {
@@ -288835,6 +288802,9 @@
           }
         }
       }
+    },
+    "Remove the Dexcom Share login?" : {
+
     },
     "Rename" : {
       "localizations" : {
@@ -296999,6 +296969,9 @@
         }
       }
     },
+    "Save Without Checking" : {
+
+    },
     "Saved Food" : {
       "comment" : "Saved Food Presets",
       "localizations" : {
@@ -297403,6 +297376,15 @@
           }
         }
       }
+    },
+    "Saved without checking." : {
+
+    },
+    "Saved, but Dexcom Share has no reading from the last 30 minutes. Check that sharing is on in the Dexcom app." : {
+
+    },
+    "Saved. Newest reading on Dexcom Share: %@." : {
+
     },
     "Saves the current range and chart selection for reuse." : {
       "comment" : "Explanatory message shown in the Save Report Preset alert.",
@@ -307311,6 +307293,9 @@
         }
       }
     },
+    "Server" : {
+
+    },
     "Services" : {
       "comment" : "Services menu item in the Settings main view.",
       "localizations" : {
@@ -315968,6 +315953,9 @@
           }
         }
       }
+    },
+    "Signed in, but Dexcom Share's reply could not be read." : {
+
     },
     "Simple" : {
       "localizations" : {
@@ -367590,6 +367578,9 @@
         }
       }
     },
+    "Too many sign-in attempts. Dexcom Share has locked the account for a while; try again later." : {
+
+    },
     "Top target" : {
       "comment" : "Upper temp target limit",
       "extractionState" : "manual",
@@ -383599,6 +383590,9 @@
         }
       }
     },
+    "United States" : {
+
+    },
     "units" : {
       "comment" : "Accessibility: insulin unit spoken\nAccessibility: spoken unit\nInsulin units, spoken",
       "localizations" : {
@@ -388450,6 +388444,9 @@
         }
       }
     },
+    "Urgent Low is off. Trio will not alert for urgent lows, on this phone or on the watch. Turn it off only if another app alerts for urgent lows." : {
+
+    },
     "Urgent Low Threshold" : {
       "localizations" : {
         "bg" : {
@@ -390179,6 +390176,9 @@
         }
       }
     },
+    "Use the Dexcom account the Dexcom app on this phone is signed in to, the one that shares readings, not a follower's account. Sharing must be on in the Dexcom app. Trio only reads from Dexcom Share; it never uploads." : {
+
+    },
     "Use this if the Trio complications lag. It shows every new reading on your watch face." : {
       "localizations" : {
         "bg" : {
@@ -390829,6 +390829,9 @@
           }
         }
       }
+    },
+    "Username" : {
+
     },
     "Uses a combined range of all possible forecasts from the OpenAPS lines and provides you with a range of possible forecasts. This option has shown to reduce confusion and stress around algorithm forecasts by providing a less concerning visual representation." : {
       "localizations" : {
@@ -404627,6 +404630,9 @@
           }
         }
       }
+    },
+    "With the Dexcom app running alongside Trio, recovers readings Bluetooth misses from Dexcom Share." : {
+
     },
     "With this option enabled, the SMB algorithm can recognize unannounced meals. This is helpful, if you forget to tell Trio about your carbs or estimate your carbs wrong and the amount of entered carbs is wrong or if a meal with lots of fat and protein has a longer duration than expected. Without any carb entry, UAM can recognize fast glucose increasments caused by carbs, adrenaline, etc, and tries to adjust it with SMBs. This also works the opposite way: if there is a fast glucose decreasement, it can stop SMBs earlier." : {
       "comment" : "\"Enable UAM\"",
