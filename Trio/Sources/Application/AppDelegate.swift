@@ -27,6 +27,8 @@ class AppDelegate: NSObject, UIApplicationDelegate, ObservableObject, UNUserNoti
     /// since `scheduleRecurring`'s GCD timer doesn't fire while suspended.
     /// No-op if a send already landed within the last 24h.
     func applicationWillEnterForeground(_: UIApplication) {
+        // Remote-command notifications that came in while Trio was suspended.
+        RemoteCommandNotifications.clearDelivered()
         telemetry?.checkAndSendIfOverdue(reason: .foreground)
     }
 
@@ -42,11 +44,16 @@ class AppDelegate: NSObject, UIApplicationDelegate, ObservableObject, UNUserNoti
             let encryptedMessage = try JSONDecoder().decode(EncryptedPushMessage.self, from: jsonData)
 
             Task {
+                // The notification has done its job once Trio holds the command; remove it so it
+                // neither stays in Notification Center nor shows as a banner on unlock. Before the
+                // completion handler, which lets iOS suspend Trio.
                 do {
                     try await TrioRemoteControl.shared.handleRemoteNotification(encryptedData: encryptedMessage.encryptedData)
+                    await RemoteCommandNotifications.clearDeliveredAfterHandling()
                     completionHandler(.newData)
                 } catch {
                     warning(.remote, "Handling remote notification failed", error: error)
+                    await RemoteCommandNotifications.clearDeliveredAfterHandling()
                     completionHandler(.failed)
                 }
             }

@@ -220,6 +220,13 @@ extension BaseUserNotificationsManager: UNUserNotificationCenterDelegate {
             completionHandler([.badge, .sound, .list])
             return
         }
+        // A remote command's notification exists only to get the push delivered promptly. With
+        // Trio open, Trio is already handling the command (application(_:didReceiveRemoteNotification:)),
+        // so it shows nothing: no banner, sound, badge or Notification Center entry.
+        if RemoteCommandNotifications.isRemoteCommand(userInfo) {
+            completionHandler([])
+            return
+        }
         completionHandler([.banner, .badge, .sound, .list])
     }
 
