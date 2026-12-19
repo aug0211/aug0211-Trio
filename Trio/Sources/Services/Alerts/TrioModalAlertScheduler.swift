@@ -39,6 +39,20 @@ final class TrioModalAlertScheduler: ObservableObject {
         DispatchQueue.main.async { [weak self] in self?.unscheduleOnMain(identifier: identifier) }
     }
 
+    /// Stops every pending `.delayed`/`.repeating` timer and removes every banner, including
+    /// timers for alerts the manager no longer tracks.
+    func unscheduleAll() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            if !self.pending.isEmpty {
+                info(.alerts, "Stopping \(self.pending.count) in-app alert timers: \(self.pending.keys.map(\.value).sorted())")
+            }
+            self.pending.values.forEach { $0.invalidate() }
+            self.pending.removeAll()
+            self.active.removeAll()
+        }
+    }
+
     func acknowledge(identifier: LoopKit.Alert.Identifier) {
         guard Thread.isMainThread else {
             DispatchQueue.main.async { [weak self] in self?.acknowledge(identifier: identifier) }
@@ -140,11 +154,19 @@ final class TrioModalAlertScheduler: ObservableObject {
                 let isAlertActive = self.responder?.isAlertActive(identifier: alert.identifier) ?? true
                 // Honor active global snooze, except for alerts that pierce it.
                 let isSnoozeActive = self.responder?.isSnoozeActive(at: Date()) == true
-                switch Self.shouldInsertOnFire(
+                let decision = Self.shouldInsertOnFire(
                     piercesSnooze: alert.piercesSnooze,
                     isAlertActive: isAlertActive,
                     isSnoozeActive: isSnoozeActive
-                ) {
+                )
+                // Every fire is logged: a repeating timer otherwise re-sounds its alert with no
+                // trace in the log.
+                info(
+                    .alerts,
+                    "Alert \(alert.identifier.value) timer fired" +
+                        (repeats ? " (repeats every \(Int(interval)) s)" : "") + ": \(decision)"
+                )
+                switch decision {
                 case .dropStale:
                     self.pending.removeValue(forKey: alert.identifier)
                 case .suppressKeepPending:
