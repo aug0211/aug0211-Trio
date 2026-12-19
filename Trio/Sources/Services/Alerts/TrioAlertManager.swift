@@ -226,6 +226,7 @@ final class BaseTrioAlertManager: TrioAlertManager, Injectable {
     }
 
     @MainActor private func playAudioFallback(soundNamed soundName: String, for identifier: Alert.Identifier) {
+        info(.alerts, "Critical alert sound and vibration started in Trio for \(identifier.value)")
         if criticalAudioPlayer == nil { criticalAudioPlayer = CriticalAlertAudioPlayer() }
         criticalAudioOwner = identifier
         criticalAudioPlayer?.play(soundNamed: soundName)
@@ -691,9 +692,10 @@ extension BaseTrioAlertManager: TrioModalAlertResponder, TrioUserNotificationAle
         center.removeAllPendingNotificationRequests()
         center.removeAllDeliveredNotifications()
         for identifier in identifiers {
-            modalScheduler.unschedule(identifier: identifier)
             throttler.reset(identifier: identifier)
         }
+        // All in-app timers and banners, including timers for alerts no longer tracked as live.
+        modalScheduler.unscheduleAll()
         Task { @MainActor in
             criticalAudioOwner = nil
             criticalAudioPlayer?.stop()
