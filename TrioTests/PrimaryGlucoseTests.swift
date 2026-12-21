@@ -103,19 +103,20 @@ import Testing
         #expect(!gate.isHeld(date.addingTimeInterval(1), now: now))
         #expect(!gate.isHeld(nil, now: now))
 
-        var posted = 0
+        final class Count: @unchecked Sendable { var value = 0 }
+        let posted = Count()
         let observer = NotificationCenter.default.addObserver(
             forName: .glucoseSmoothingDidFinish,
             object: nil,
             queue: nil
-        ) { _ in posted += 1 }
+        ) { _ in posted.value += 1 }
         defer { NotificationCenter.default.removeObserver(observer) }
 
         gate.release([date])
         #expect(!gate.isHeld(date, now: now))
-        #expect(posted == 1)
+        #expect(posted.value == 1)
         gate.release([date])
-        #expect(posted == 1, "nothing was held")
+        #expect(posted.value == 1, "nothing was held")
 
         gate.hold([date], now: now)
         #expect(!gate.isHeld(date, now: now.addingTimeInterval(GlucoseSmoothingGate.maximumHold)))
