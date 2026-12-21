@@ -130,7 +130,7 @@ extension Stat.StateModel {
                     let readingsInRange = readings.filter { reading in
                         guard let date = reading.date else { return false }
                         return calendar.component(.hour, from: date) == hour &&
-                            condition(Int(reading.glucose))
+                            condition(Int(reading.primaryGlucose))
                     }.count
 
                     // Convert to percentage based on number of days with data

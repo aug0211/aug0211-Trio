@@ -15,8 +15,16 @@ extension History.RootView {
                     let manualOrTrend = glucose.isManual
                         ? String(localized: "manual entry", comment: "Accessibility: manually entered glucose")
                         : (glucose.directionEnum?.symbol ?? "--")
+                    let smoothing = state.settingsManager.settings.smoothGlucose
+                    let isSmoothed = glucose.primaryGlucoseKind(smoothing: smoothing) == .smoothed
                     HStack {
-                        Text(Decimal(glucose.glucose).formatted(for: state.units))
+                        /// the primary value, smoothed when smoothing is on
+                        if isSmoothed {
+                            Text(Image(systemName: "sparkles")) + Text(verbatim: " ")
+                                + Text(Decimal(glucose.primaryGlucose(smoothing: smoothing)).formatted(for: state.units))
+                        } else {
+                            Text(Decimal(glucose.glucose).formatted(for: state.units))
+                        }
 
                         /// check for manual glucose
                         if glucose.isManual {
@@ -25,17 +33,14 @@ extension History.RootView {
                             Text("\(glucose.directionEnum?.symbol ?? "--")")
                         }
 
-                        if state.settingsManager.settings.smoothGlucose, !glucose.isManual,
-                           let smoothedGlucose = glucose.smoothedGlucose, smoothedGlucose != 0
-                        {
-                            let smoothedGlucoseForDisplay = smoothedGlucose.decimalValue.formatted(for: state.units)
-
+                        /// and the CGM's raw value behind it
+                        if isSmoothed {
                             (
-                                Text("(") +
-                                    Text(Image(systemName: "sparkles")) +
-                                    Text(" ") +
-                                    Text(smoothedGlucoseForDisplay) +
-                                    Text(")")
+                                Text(verbatim: "(") +
+                                    Text("raw", comment: "The CGM's unsmoothed value, shown after the smoothed one") +
+                                    Text(verbatim: " ") +
+                                    Text(Decimal(glucose.glucose).formatted(for: state.units)) +
+                                    Text(verbatim: ")")
                             ).foregroundStyle(.secondary)
                                 .padding(.leading, 10)
                         }
@@ -46,7 +51,7 @@ extension History.RootView {
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text(
-                        Decimal(glucose.glucose).formatted(for: state.units)
+                        Decimal(glucose.primaryGlucose(smoothing: smoothing)).formatted(for: state.units)
                             + ", " + manualOrTrend
                             + ", " + (glucose.date ?? Date()).formatted(.timeOfDay)
                     ))

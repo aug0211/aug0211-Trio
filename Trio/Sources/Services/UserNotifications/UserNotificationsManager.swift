@@ -171,7 +171,7 @@ final class BaseUserNotificationsManager: NSObject, UserNotificationsManager, In
             let glucoseIDs = try await fetchGlucoseIDs()
             let latest = try glucoseIDs.compactMap { id in
                 try viewContext.existingObject(with: id) as? GlucoseStored
-            }.first?.glucose
+            }.first?.primaryGlucose
             addAppBadge(glucose: latest.map { Int($0) })
         } catch {
             warning(.alerts, "Updating glucose app badge failed", error: error)

@@ -71,8 +71,8 @@ final class StateIntentRequest: BaseIntentsRequest {
             guard let lastValue = results.first else { throw StateIntentError.NoBG }
 
             /// calculate delta
-            let lastGlucose = lastValue.glucose
-            let secondLastGlucose = results.dropFirst().first?.glucose
+            let lastGlucose = lastValue.primaryGlucose
+            let secondLastGlucose = results.dropFirst().first?.primaryGlucose
             let delta = results.count > 1 ? (lastGlucose - (secondLastGlucose ?? 0)) : nil
             /// formatting
             let units = settingsManager.settings.units

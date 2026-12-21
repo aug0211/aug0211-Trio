@@ -80,6 +80,13 @@ final class GlucoseAlertCoordinator: Injectable {
         }
     }
 
+    /// The value an alarm judges: the primary one (smoothed when smoothing is on), except that
+    /// Urgent Low takes the lower of the primary and the raw value, so smoothing can never hide
+    /// an urgent low the CGM read.
+    static func alarmValue(for type: GlucoseAlertType, primary: Decimal, raw: Decimal) -> Decimal {
+        type == .urgentLow ? min(primary, raw) : primary
+    }
+
     /// Window the rate is measured over, ending at the latest reading.
     static let rateWindow: TimeInterval = 15 * 60
     /// Shortest span the rate is computed over. Rejects single-reading jumps.
@@ -189,6 +196,12 @@ final class GlucoseAlertCoordinator: Injectable {
                 Task { [weak self] in await self?.evaluateGlucoseAlarms() }
             }
             .store(in: &subscriptions)
+        // A reading stored while smoothing is on is judged once its smoothing pass has run.
+        Foundation.NotificationCenter.default.publisher(for: .glucoseSmoothingDidFinish)
+            .sink { [weak self] _ in
+                Task { [weak self] in await self?.evaluateGlucoseAlarms() }
+            }
+            .store(in: &subscriptions)
     }
 
     // MARK: - Reading-based evaluation
@@ -203,7 +216,9 @@ final class GlucoseAlertCoordinator: Injectable {
         }
         let readings = await fetchRecentReadings()
         guard let latest = readings.first,
-              Date().timeIntervalSince(latest.date) <= Self.readingFreshnessWindow
+              Date().timeIntervalSince(latest.date) <= Self.readingFreshnessWindow,
+              // waits for its smoothed value; `.glucoseSmoothingDidFinish` evaluates again
+              !GlucoseSmoothingGate.shared.isHeld(latest.date)
         else { return }
         let rate = Self.rateMgDLPer5Minutes(
             readings: readings.filter { !$0.isManual }.map { (date: $0.date, glucose: $0.glucose) }
@@ -214,6 +229,7 @@ final class GlucoseAlertCoordinator: Injectable {
         evaluationQueue.async { [weak self] in
             self?.applyReadingBasedEvaluation(
                 latestValue: latest.glucose,
+                latestRawValue: latest.raw,
                 rateMgDLPer5Minutes: rate,
                 snapshot: snapshot,
                 configuration: configuration,
@@ -224,6 +240,7 @@ final class GlucoseAlertCoordinator: Injectable {
 
     private func applyReadingBasedEvaluation(
         latestValue: Decimal,
+        latestRawValue: Decimal,
         rateMgDLPer5Minutes: Decimal?,
         snapshot: [GlucoseAlert],
         configuration: GlucoseAlertConfiguration,
@@ -255,7 +272,7 @@ final class GlucoseAlertCoordinator: Injectable {
             }
             evaluateReadingBased(
                 alarm,
-                latestMgDL: latestValue,
+                latestMgDL: Self.alarmValue(for: alarm.type, primary: latestValue, raw: latestRawValue),
                 rateMgDLPer5Minutes: rateMgDLPer5Minutes,
                 now: now,
                 configuration: configuration
@@ -538,7 +555,7 @@ final class GlucoseAlertCoordinator: Injectable {
     /// the caller's thread, never lets a `GlucoseStored` managed object cross
     /// queue boundaries (would otherwise trip
     /// `_PFAssertSafeMultiThreadedAccess_impl`).
-    private func fetchRecentReadings() async -> [(date: Date, glucose: Decimal, isManual: Bool)] {
+    private func fetchRecentReadings() async -> [(date: Date, glucose: Decimal, raw: Decimal, isManual: Bool)] {
         let cutoff = Date().addingTimeInterval(-(Self.readingFreshnessWindow + Self.rateWindow))
         let predicate = NSPredicate(format: "date >= %@", cutoff as NSDate)
         let context = CoreDataStack.shared.newTaskContext()
@@ -554,7 +571,13 @@ final class GlucoseAlertCoordinator: Injectable {
             return await context.perform {
                 ((results as? [GlucoseStored]) ?? []).compactMap { reading in
                     guard let date = reading.date else { return nil }
-                    return (date: date, glucose: Decimal(reading.glucose), isManual: reading.isManual)
+                    // the primary value: smoothed when smoothing is on, as the loop doses from
+                    return (
+                        date: date,
+                        glucose: Decimal(reading.primaryGlucose),
+                        raw: Decimal(reading.glucose),
+                        isManual: reading.isManual
+                    )
                 }
             }
         } catch {

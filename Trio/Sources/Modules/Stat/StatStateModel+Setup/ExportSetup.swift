@@ -109,7 +109,7 @@ extension Stat.StateModel {
         let readings = await MainActor.run {
             resolveGlucose(ids: ids).compactMap { reading -> (date: Date, value: Double)? in
                 guard let date = reading.date else { return nil }
-                return (date, Double(reading.glucose))
+                return (date, Double(reading.primaryGlucose))
             }
         }
         return Self.dailyProfiles(from: readings)
@@ -156,7 +156,7 @@ extension Stat.StateModel {
     /// GRI for the export range, using the same calculator as the on-screen chart.
     func prepareGRIExportData(for interval: StatsTimeIntervalWithToday) async -> GRIExportData {
         let ids = await fetchGlucose(for: interval)
-        let values = await MainActor.run { resolveGlucose(ids: ids).map { Int($0.glucose) } }
+        let values = await MainActor.run { resolveGlucose(ids: ids).map { Int($0.primaryGlucose) } }
         let result = GRICalculator.calculate(glucoseValues: values)
 
         return GRIExportData(result: result)
@@ -314,7 +314,7 @@ extension Stat.StateModel {
         let hourlyStats = await Self.computeHourlyStats(from: ids)
         let glucose = await resolveGlucose(ids: ids)
         let readings = await MainActor.run {
-            glucose.compactMap { reading in reading.date.map { GlucoseReading(value: Int(reading.glucose), date: $0) } }
+            glucose.compactMap { reading in reading.date.map { GlucoseReading(value: Int(reading.primaryGlucose), date: $0) } }
         }
 
         var loopDates: [Date] = []

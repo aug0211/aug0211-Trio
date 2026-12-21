@@ -196,17 +196,17 @@ final class BaseContactImageManager: NSObject, ContactImageManager, Injectable {
 
             if let firstGlucoseValue = glucoseObjects.first {
                 let value = units == .mgdL
-                    ? Decimal(firstGlucoseValue.glucose)
-                    : Decimal(firstGlucoseValue.glucose).asMmolL
+                    ? Decimal(firstGlucoseValue.primaryGlucose)
+                    : Decimal(firstGlucoseValue.primaryGlucose).asMmolL
 
-                state.glucose = Decimal(firstGlucoseValue.glucose).formatted(for: units)
+                state.glucose = Decimal(firstGlucoseValue.primaryGlucose).formatted(for: units)
                 state.glucoseValue = value
                 state.trend = firstGlucoseValue.directionEnum?.symbol
                 state.direction = firstGlucoseValue.directionEnum
                 state.glucoseDate = firstGlucoseValue.date
 
                 if glucoseObjects.count >= 2 {
-                    let delta = Decimal(firstGlucoseValue.glucose) - Decimal(glucoseObjects[1].glucose)
+                    let delta = Decimal(firstGlucoseValue.primaryGlucose) - Decimal(glucoseObjects[1].primaryGlucose)
                     state.delta = delta.formattedDelta(for: units)
                 } else {
                     state.delta = nil

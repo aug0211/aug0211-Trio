@@ -299,7 +299,7 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
 
                 // Assign currentGlucose and its color
                 /// Set current glucose with proper formatting
-                watchState.currentGlucose = Decimal(latestGlucose.glucose).formatted(for: self.units)
+                watchState.currentGlucose = Decimal(latestGlucose.primaryGlucose).formatted(for: self.units)
 
                 /// Calculate latest color
                 let hardCodedLow = Decimal(55)
@@ -313,7 +313,7 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
                 let targetGlucose = currentGlucoseTarget
 
                 let currentGlucoseColor = Trio.getDynamicGlucoseColor(
-                    glucoseValue: Decimal(latestGlucose.glucose),
+                    glucoseValue: Decimal(latestGlucose.primaryGlucose),
                     highGlucoseColorValue: highGlucoseColorValue,
                     lowGlucoseColorValue: lowGlucoseColorValue,
                     targetGlucose: targetGlucose,
@@ -327,7 +327,7 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
                     glucoseColorScheme: self.glucoseColorScheme
                 )
 
-                if Decimal(latestGlucose.glucose) <= self.lowGlucose || Decimal(latestGlucose.glucose) >= self.highGlucose {
+                if Decimal(latestGlucose.primaryGlucose) <= self.lowGlucose || Decimal(latestGlucose.primaryGlucose) >= self.highGlucose {
                     watchState.currentGlucoseColorString = currentGlucoseColor.toHexString()
                 } else {
                     watchState.currentGlucoseColorString = "#ffffff" // white when in range; colored when out of range
@@ -336,11 +336,11 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
                 // Map glucose values
                 watchState.glucoseValues = glucoseObjects.compactMap { glucose in
                     let glucoseValue = self.units == .mgdL
-                        ? Double(glucose.glucose)
-                        : Double(truncating: Decimal(glucose.glucose).asMmolL as NSNumber)
+                        ? Double(glucose.primaryGlucose)
+                        : Double(truncating: Decimal(glucose.primaryGlucose).asMmolL as NSNumber)
 
                     let glucoseColor = Trio.getDynamicGlucoseColor(
-                        glucoseValue: Decimal(glucose.glucose),
+                        glucoseValue: Decimal(glucose.primaryGlucose),
                         highGlucoseColorValue: highGlucoseColorValue,
                         lowGlucoseColorValue: lowGlucoseColorValue,
                         targetGlucose: targetGlucose,
@@ -357,7 +357,7 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
 
                 // Set axis domain: min and max Y-axis values
                 // Apply unit parsing conditionally, if user uses mmol/L
-                let maxGlucoseValue = Decimal(glucoseObjects.map { Int($0.glucose) }.max() ?? 200)
+                let maxGlucoseValue = Decimal(glucoseObjects.map { Int($0.primaryGlucose) }.max() ?? 200)
                 var maxYValue = Decimal(200)
 
                 if maxGlucoseValue > maxYValue, maxGlucoseValue <= 225 {
@@ -385,8 +385,8 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
 
                 // Calculate delta if we have at least 2 readings
                 if glucoseObjects.count >= 2 {
-                    let glucoseLast = Decimal(glucoseObjects[0].glucose)
-                    let glucoseSecondLast = Decimal(glucoseObjects[1].glucose)
+                    let glucoseLast = Decimal(glucoseObjects[0].primaryGlucose)
+                    let glucoseSecondLast = Decimal(glucoseObjects[1].primaryGlucose)
                     watchState.delta = (glucoseLast - glucoseSecondLast).formattedDelta(for: self.units)
                 }
 

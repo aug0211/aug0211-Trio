@@ -218,7 +218,7 @@ extension Stat.StateModel {
             glucoseIDs.compactMap { id -> GlucoseReading? in
                 guard let reading = privateContext.object(with: id) as? GlucoseStored,
                       let date = reading.date else { return nil }
-                return GlucoseReading(value: Int(reading.glucose), date: date)
+                return GlucoseReading(value: Int(reading.primaryGlucose), date: date)
             }
         }
 

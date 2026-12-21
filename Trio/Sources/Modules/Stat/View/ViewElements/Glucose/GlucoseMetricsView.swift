@@ -83,7 +83,7 @@ struct GlucoseMetricsView: View {
         let daysCount = max(totalDays, 1)
 
         // Extract glucose values as an array of integers
-        let glucoseValues = glucose.compactMap { Int($0.glucose as Int16) }
+        let glucoseValues = glucose.compactMap { Int($0.primaryGlucose) }
         let totalReadings = glucoseValues.count
 
         // Handle empty dataset case

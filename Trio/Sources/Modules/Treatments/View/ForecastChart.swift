@@ -141,22 +141,22 @@ struct ForecastChart: View {
 
                 PointMark(
                     x: .value("Time", selectedGlucose.date ?? Date.now, unit: .minute),
-                    y: .value("Value", selectedGlucose.glucose)
+                    y: .value("Value", selectedGlucose.primaryGlucose(smoothing: state.isSmoothingEnabled))
                 )
                 .zIndex(-1)
                 .symbolSize(CGSize(width: 15, height: 15))
                 .foregroundStyle(
-                    Decimal(selectedGlucose.glucose) > state.highGlucose ? Color.staticHigh
+                    Decimal(selectedGlucose.primaryGlucose(smoothing: state.isSmoothingEnabled)) > state.highGlucose ? Color.staticHigh
                         .opacity(0.8) :
                         (
-                            Decimal(selectedGlucose.glucose) < state.lowGlucose ? Color.staticLow.opacity(0.8)
+                            Decimal(selectedGlucose.primaryGlucose(smoothing: state.isSmoothingEnabled)) < state.lowGlucose ? Color.staticLow.opacity(0.8)
                                 : Color.staticInRange.opacity(0.8)
                         )
                 )
 
                 PointMark(
                     x: .value("Time", selectedGlucose.date ?? Date.now, unit: .minute),
-                    y: .value("Value", selectedGlucose.glucose)
+                    y: .value("Value", selectedGlucose.primaryGlucose(smoothing: state.isSmoothingEnabled))
                 )
                 .zIndex(-1)
                 .symbolSize(CGSize(width: 6, height: 6))
@@ -209,7 +209,7 @@ struct ForecastChart: View {
         }
         var parts = [String(localized: "Glucose and forecast chart", comment: "Accessibility: chart summary")]
         if let latest = state.latestGlucose {
-            parts.append(String(localized: "latest", comment: "Accessibility") + " \(format(Int(latest.glucose))) \(unitLabel)")
+            parts.append(String(localized: "latest", comment: "Accessibility") + " \(format(Int(latest.primaryGlucose(smoothing: state.isSmoothingEnabled)))) \(unitLabel)")
         }
         let eventual: Int? = state.simulatedDetermination?.eventualBG
             ?? state.determination.first?.eventualBG.map { Int(truncating: $0) }
@@ -220,11 +220,15 @@ struct ForecastChart: View {
     }
 
     @ViewBuilder var selectionPopover: some View {
-        if let sgv = selectedGlucose?.glucose {
+        if let selectedGlucose {
+            // The primary value, smoothed when smoothing is on, then the CGM's raw value.
+            let rawSgv = selectedGlucose.glucose
+            let sgv = selectedGlucose.primaryGlucose(smoothing: state.isSmoothingEnabled)
+            let isSmoothed = selectedGlucose.primaryGlucoseKind(smoothing: state.isSmoothingEnabled) == .smoothed
             VStack(alignment: .leading) {
                 HStack {
                     Image(systemName: "clock")
-                    Text(selectedGlucose?.date?.formatted(.timeOfDay) ?? "")
+                    Text(selectedGlucose.date?.formatted(.timeOfDay) ?? "")
                         .font(.footnote).bold()
                 }.font(.footnote).padding(.bottom, 5)
 
@@ -240,19 +244,25 @@ struct ForecastChart: View {
                     targetGlucose: state.currentBGTarget,
                     glucoseColorScheme: state.glucoseColorScheme
                 )
-                HStack {
-                    Text("CGM: ") + Text(Decimal(sgv).formatted(for: state.units))
-                        .bold()
-                        + Text(" " + state.units.rawValue)
-                }.foregroundStyle(
-                    Color(glucoseColor)
-                ).font(.footnote)
-
-                if state.isSmoothingEnabled, let smoothedGlucose = selectedGlucose?.smoothedGlucose {
+                if isSmoothed {
                     HStack {
                         Image(systemName: "sparkles")
-                        Text(smoothedGlucose.decimalValue.formatted(withUnits: state.units))
-                    }.font(.footnote)
+                        Text(Decimal(sgv).formatted(for: state.units)).bold()
+                            + Text(" " + state.units.rawValue)
+                    }.foregroundStyle(Color(glucoseColor)).font(.footnote)
+
+                    HStack {
+                        Text("CGM: ") + Text(Decimal(rawSgv).formatted(for: state.units))
+                            + Text(" " + state.units.rawValue)
+                    }.foregroundStyle(.secondary).font(.footnote)
+                } else {
+                    HStack {
+                        Text("CGM: ") + Text(Decimal(sgv).formatted(for: state.units))
+                            .bold()
+                            + Text(" " + state.units.rawValue)
+                    }.foregroundStyle(
+                        Color(glucoseColor)
+                    ).font(.footnote)
                 }
             }
             .padding(7)
@@ -270,7 +280,9 @@ struct ForecastChart: View {
 
     private func drawGlucose() -> some ChartContent {
         ForEach(state.glucoseFromPersistence) { item in
-            let glucoseToDisplay = state.units == .mgdL ? Decimal(item.glucose) : Decimal(item.glucose).asMmolL
+            // The primary value: smoothed when smoothing is on, as the loop doses from.
+            let primary = Decimal(item.primaryGlucose(smoothing: state.isSmoothingEnabled))
+            let glucoseToDisplay = state.units == .mgdL ? primary : primary.asMmolL
             let targetGlucose = (state.determination.first?.currentTarget ?? state.currentBGTarget as NSDecimalNumber) as Decimal
 
             // TODO: workaround for now: set low value to 55, to have dynamic color shades between 55 and user-set low (approx. 70); same for high glucose
@@ -279,7 +291,7 @@ struct ForecastChart: View {
             let isDynamicColorScheme = state.glucoseColorScheme == .dynamicColor
 
             let pointMarkColor: Color = Trio.getDynamicGlucoseColor(
-                glucoseValue: Decimal(item.glucose),
+                glucoseValue: primary,
                 highGlucoseColorValue: isDynamicColorScheme ? hardCodedHigh : state.highGlucose,
                 lowGlucoseColorValue: isDynamicColorScheme ? hardCodedLow : state.lowGlucose,
                 targetGlucose: targetGlucose,
@@ -306,16 +318,16 @@ struct ForecastChart: View {
                 }
             }
 
-            if state.isSmoothingEnabled, let smoothedGlucose = item.smoothedGlucose, smoothedGlucose != 0 {
-                let smoothedGlucoseForDisplay: Decimal = state.units == .mgdL
-                    ? smoothedGlucose.decimalValue
-                    : smoothedGlucose.decimalValue.asMmolL
+            // With smoothing on, the CGM's raw readings as a faint line behind the smoothed points.
+            if !item.isManual, item.primaryGlucoseKind(smoothing: state.isSmoothingEnabled) == .smoothed {
+                let raw = Decimal(item.glucose)
                 LineMark(
                     x: .value("Time", item.date ?? Date(), unit: .second),
-                    y: .value("Value", smoothedGlucoseForDisplay),
-                    series: .value("Type", "Smoothed")
+                    y: .value("Value", state.units == .mgdL ? raw : raw.asMmolL),
+                    series: .value("Type", "Raw")
                 )
-                .foregroundStyle(Color.secondary)
+                .foregroundStyle(Color.secondary.opacity(0.35))
+                .lineStyle(StrokeStyle(lineWidth: 1))
             }
         }
     }

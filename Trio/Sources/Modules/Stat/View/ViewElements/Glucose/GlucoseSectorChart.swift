@@ -31,25 +31,25 @@ struct GlucoseSectorChart: View {
                 // Calculate total number of glucose readings
                 let total = Decimal(glucose.count)
                 // Count readings greater than high limit (180 mg/dL)
-                let high = glucose.filter { $0.glucose > Int(highLimit) }.count
+                let high = glucose.filter { $0.primaryGlucose > Int(highLimit) }.count
                 // TITR: selected lower threshold to 140 mg/dL.
                 let tight = glucose
-                    .filter { $0.glucose >= timeInRangeType.bottomThreshold && $0.glucose <= timeInRangeType.topThreshold }.count
+                    .filter { $0.primaryGlucose >= timeInRangeType.bottomThreshold && $0.primaryGlucose <= timeInRangeType.topThreshold }.count
                 // TIR: selected lower threshold to 180 mg/dL.
-                let normal = glucose.filter { $0.glucose >= timeInRangeType.bottomThreshold && $0.glucose <= Int(highLimit) }
+                let normal = glucose.filter { $0.primaryGlucose >= timeInRangeType.bottomThreshold && $0.primaryGlucose <= Int(highLimit) }
                     .count
                 // Daily details retain a fixed below-70 measure.
-                let low = glucose.filter { $0.glucose < (showChart ? Int(timeInRangeType.bottomThreshold) : 70) }.count
+                let low = glucose.filter { $0.primaryGlucose < (showChart ? Int(timeInRangeType.bottomThreshold) : 70) }.count
                 // Count readings less than moderately low limit (63 mg/dL)
-                let moderatelyLow = glucose.filter { $0.glucose < 63 }.count
+                let moderatelyLow = glucose.filter { $0.primaryGlucose < 63 }.count
                 // Count readings less than moderately high limit (220 mg/dL)
-                let moderatelyHigh = glucose.filter { $0.glucose > 220 }.count
+                let moderatelyHigh = glucose.filter { $0.primaryGlucose > 220 }.count
                 // Count readings less than very low limit (54 mg/dL)
-                let veryLow = glucose.filter { $0.glucose < 54 }.count
+                let veryLow = glucose.filter { $0.primaryGlucose < 54 }.count
                 // Count readings less than very high limit (250 mg/dL)
-                let veryHigh = glucose.filter { $0.glucose > 250 }.count
+                let veryHigh = glucose.filter { $0.primaryGlucose > 250 }.count
 
-                let justGlucoseArray = glucose.compactMap({ each in Int(each.glucose as Int16) })
+                let justGlucoseArray = glucose.compactMap({ each in Int(each.primaryGlucose) })
                 let sumReadings = justGlucoseArray.reduce(0, +)
 
                 let glucoseAverage = Decimal(sumReadings) / total
@@ -224,9 +224,9 @@ struct GlucoseSectorChart: View {
         guard total > 0 else { return [] }
 
         // Count readings above high limit
-        let highCount = glucose.filter { $0.glucose > Int(highLimit) }.count
+        let highCount = glucose.filter { $0.primaryGlucose > Int(highLimit) }.count
         // Count readings below low limit
-        let lowCount = glucose.filter { $0.glucose < timeInRangeType.bottomThreshold }.count
+        let lowCount = glucose.filter { $0.primaryGlucose < timeInRangeType.bottomThreshold }.count
         // Calculate in-range readings by subtracting high and low counts from total
         let inRangeCount = total - highCount - lowCount
 
@@ -272,11 +272,11 @@ struct GlucoseSectorChart: View {
 
         switch range {
         case .high:
-            let veryHigh = glucose.filter { $0.glucose > 250 }.count
-            let high = glucose.filter { $0.glucose > Int(highLimit) && $0.glucose <= 250 }.count
+            let veryHigh = glucose.filter { $0.primaryGlucose > 250 }.count
+            let high = glucose.filter { $0.primaryGlucose > Int(highLimit) && $0.primaryGlucose <= 250 }.count
 
-            let highGlucoseValues = glucose.filter { $0.glucose > Int(highLimit) }
-            let highGlucoseValuesAsInt = highGlucoseValues.map { Int($0.glucose) }
+            let highGlucoseValues = glucose.filter { $0.primaryGlucose > Int(highLimit) }
+            let highGlucoseValuesAsInt = highGlucoseValues.map { Int($0.primaryGlucose) }
             let (average, median, standardDeviation) = calculateDetailedStatistics(for: highGlucoseValuesAsInt)
 
             return RangeDetail(
@@ -299,9 +299,9 @@ struct GlucoseSectorChart: View {
 
         case .inRange:
             let tight = glucose
-                .filter { $0.glucose >= Int(timeInRangeType.bottomThreshold) && $0.glucose <= timeInRangeType.topThreshold }.count
-            let glucoseValues = glucose.filter { $0.glucose >= timeInRangeType.bottomThreshold && $0.glucose <= Int(highLimit) }
-            let glucoseValuesAsInt = glucoseValues.map { Int($0.glucose) }
+                .filter { $0.primaryGlucose >= Int(timeInRangeType.bottomThreshold) && $0.primaryGlucose <= timeInRangeType.topThreshold }.count
+            let glucoseValues = glucose.filter { $0.primaryGlucose >= timeInRangeType.bottomThreshold && $0.primaryGlucose <= Int(highLimit) }
+            let glucoseValuesAsInt = glucoseValues.map { Int($0.primaryGlucose) }
             let (average, median, standardDeviation) = calculateDetailedStatistics(for: glucoseValuesAsInt)
 
             return RangeDetail(
@@ -327,11 +327,11 @@ struct GlucoseSectorChart: View {
             )
 
         case .low:
-            let veryLow = glucose.filter { $0.glucose < 54 }.count
-            let low = glucose.filter { $0.glucose >= 54 && $0.glucose < timeInRangeType.bottomThreshold }.count
+            let veryLow = glucose.filter { $0.primaryGlucose < 54 }.count
+            let low = glucose.filter { $0.primaryGlucose >= 54 && $0.primaryGlucose < timeInRangeType.bottomThreshold }.count
 
-            let lowGlucoseValues = glucose.filter { $0.glucose < timeInRangeType.bottomThreshold }
-            let lowGlucoseValuesAsInt = lowGlucoseValues.map { Int($0.glucose) }
+            let lowGlucoseValues = glucose.filter { $0.primaryGlucose < timeInRangeType.bottomThreshold }
+            let lowGlucoseValuesAsInt = lowGlucoseValues.map { Int($0.primaryGlucose) }
             let (average, median, standardDeviation) = calculateDetailedStatistics(for: lowGlucoseValuesAsInt)
 
             return RangeDetail(

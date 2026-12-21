@@ -112,7 +112,7 @@ extension Stat.StateModel {
 
                 // Extract and sort glucose values for percentile calculations
                 // Example: [100, 120, 130, 140, 150, 160, 180]
-                let values = readings.map { Double($0.glucose) }.sorted()
+                let values = readings.map { Double($0.primaryGlucose) }.sorted()
                 let count = Double(values.count)
 
                 // Handle hours with no readings

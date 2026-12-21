@@ -150,8 +150,8 @@ struct CurrentGlucoseView: View {
             return "--"
         }
 
-        let lastGlucose = Decimal(glucose.last?.glucose ?? 0)
-        let secondLastGlucose = Decimal(glucose.first?.glucose ?? 0)
+        let lastGlucose = Decimal(glucose.last?.primaryGlucose ?? 0)
+        let secondLastGlucose = Decimal(glucose.first?.primaryGlucose ?? 0)
         return (lastGlucose - secondLastGlucose).formattedDelta(for: units)
     }
 
@@ -194,7 +194,7 @@ struct CurrentGlucoseView: View {
     /// One combined VoiceOver description for the bobble, e.g.
     /// "Glucose 79 mg/dL, in range, falling, delta -2, 1 minute ago".
     private var bobbleAccessibilityLabel: String {
-        guard let glucoseValue = glucose.last?.glucose, let date = glucose.last?.date, isReadingFresh else {
+        guard let glucoseValue = glucose.last?.primaryGlucose, let date = glucose.last?.date, isReadingFresh else {
             return String(localized: "Glucose unavailable", comment: "Accessibility: no fresh glucose")
         }
         let valueString = glucoseValue == 400
@@ -217,7 +217,7 @@ struct CurrentGlucoseView: View {
 
     @ViewBuilder private func bobbleContent() -> some View {
         HStack {
-            if let glucoseValue = glucose.last?.glucose, isReadingFresh {
+            if let glucoseValue = glucose.last?.primaryGlucose, isReadingFresh {
                 let displayGlucose = Decimal(glucoseValue).formatted(for: units)
                 Text(glucoseValue == 400 ? "HIGH" : displayGlucose)
                     .font(.system(size: 40, weight: .bold, design: .rounded))

@@ -208,8 +208,8 @@ final class BaseCalendarManager: CalendarManager, Injectable {
                 try viewContext.existingObject(with: id) as? GlucoseStored
             }
 
-            guard let lastGlucoseObject = glucoseObjects.first, let lastGlucoseValue = glucoseObjects.first?.glucose,
-                  let secondLastReading = glucoseObjects.dropFirst().first?.glucose else { return }
+            guard let lastGlucoseObject = glucoseObjects.first, let lastGlucoseValue = glucoseObjects.first?.primaryGlucose,
+                  let secondLastReading = glucoseObjects.dropFirst().first?.primaryGlucose else { return }
 
             let delta = Decimal(lastGlucoseValue) - Decimal(secondLastReading)
 

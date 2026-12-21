@@ -287081,6 +287081,9 @@
         }
       }
     },
+    "raw" : {
+      "comment" : "The CGM's unsmoothed value, shown after the smoothed one"
+    },
     "raw: %lf" : {
       "localizations" : {
         "bg" : {

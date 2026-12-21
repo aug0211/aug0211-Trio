@@ -54,7 +54,7 @@ extension Home.StateModel {
         let startDate = range.startDate()
         let readings = glucoseFromPersistence
             .filter { ($0.date ?? .distantPast) >= startDate }
-            .map { GlucoseReading(value: Int($0.glucose), date: $0.date ?? startDate) }
+            .map { GlucoseReading(value: Int($0.primaryGlucose), date: $0.date ?? startDate) }
         // first render happens before service injection
         let timeInRangeType = settingsManager?.settings.timeInRangeType ?? .timeInTightRange
         return HomeStatsPanelStats(readings: readings, startDate: startDate, timeInRangeType: timeInRangeType)

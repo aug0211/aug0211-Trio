@@ -220,8 +220,8 @@ struct MainChartView: View {
         func format(_ value: Int16) -> String {
             Decimal(value).formatted(for: units)
         }
-        let latestString = format(latest.glucose)
-        let values = sample.map(\.glucose)
+        let latestString = format(latest.primaryGlucose)
+        let values = sample.map(\.primaryGlucose)
         if let low = values.min(), let high = values.max(), low != high {
             return String(
                 localized: "Glucose chart. Latest \(latestString) \(unitLabel). Visible range \(format(low)) to \(format(high)).",
@@ -338,7 +338,8 @@ extension MainChartView {
     }
 
     private func glucoseYPosition(for glucose: GlucoseStored) -> CGFloat {
-        let value = units == .mgdL ? Decimal(glucose.glucose) : Decimal(glucose.glucose).asMmolL
+        let primary = Decimal(glucose.primaryGlucose)
+        let value = units == .mgdL ? primary : primary.asMmolL
         let domain = paddedGlucoseYDomain
         let span = domain.upperBound - domain.lowerBound
         let fraction = span == 0 ? 0.5 :

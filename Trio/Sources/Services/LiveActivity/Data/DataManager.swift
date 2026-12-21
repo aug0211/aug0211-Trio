@@ -22,7 +22,7 @@ extension LiveActivityManager {
             }
 
             return glucoseResults.map {
-                GlucoseData(glucose: Int($0.glucose), date: $0.date ?? Date(), direction: $0.directionEnum)
+                GlucoseData(glucose: Int($0.primaryGlucose), date: $0.date ?? Date(), direction: $0.directionEnum)
             }
         }
     }

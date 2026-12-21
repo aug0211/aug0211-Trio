@@ -147,6 +147,13 @@ import Testing
         #expect(replyJSON["calibration"] == nil)
     }
 
+    @Test("Urgent Low judges the lower of smoothed and raw, other alarms the primary value") func alarmValue() {
+        #expect(GlucoseAlertCoordinator.alarmValue(for: .urgentLow, primary: 58, raw: 52) == 52)
+        #expect(GlucoseAlertCoordinator.alarmValue(for: .urgentLow, primary: 52, raw: 58) == 52)
+        #expect(GlucoseAlertCoordinator.alarmValue(for: .low, primary: 72, raw: 66) == 72)
+        #expect(GlucoseAlertCoordinator.alarmValue(for: .high, primary: 175, raw: 185) == 175)
+    }
+
     @Test("Device status says whether smoothing is on") func deviceStatus() throws {
         let status = OpenAPSStatus(
             iob: nil,

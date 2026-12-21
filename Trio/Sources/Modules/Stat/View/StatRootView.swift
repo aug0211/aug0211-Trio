@@ -119,7 +119,7 @@ extension Stat {
                 if state.selectedGlucoseChartType == .glycemiaRiskIndex {
                     StatCard {
                         GRIExplanationView(result: GRICalculator.calculate(
-                            glucoseValues: state.glucoseFromPersistence.map { Int($0.glucose) }
+                            glucoseValues: state.glucoseFromPersistence.map { Int($0.primaryGlucose) }
                         ), units: state.units)
                     }
                 } else {
@@ -205,7 +205,7 @@ extension Stat {
 
                     case .glycemiaRiskIndex:
                         GRIChartView(result: GRICalculator.calculate(
-                            glucoseValues: state.glucoseFromPersistence.map { Int($0.glucose) }
+                            glucoseValues: state.glucoseFromPersistence.map { Int($0.primaryGlucose) }
                         ), units: state.units)
 
                     case .percentileByTime:

@@ -23,7 +23,7 @@ struct GlucoseChartView: ChartContent {
         let isDynamicColorScheme = glucoseColorScheme == .dynamicColor
 
         return Trio.getDynamicGlucoseColor(
-            glucoseValue: Decimal(item.glucose),
+            glucoseValue: Decimal(item.primaryGlucose(smoothing: isSmoothingEnabled)),
             highGlucoseColorValue: isDynamicColorScheme ? hardCodedHigh : highGlucose,
             lowGlucoseColorValue: isDynamicColorScheme ? hardCodedLow : lowGlucose,
             targetGlucose: currentGlucoseTarget,
@@ -33,7 +33,9 @@ struct GlucoseChartView: ChartContent {
 
     private func drawGlucoseChart() -> some ChartContent {
         ForEach(glucoseData) { item in
-            let glucoseToDisplay = units == .mgdL ? Decimal(item.glucose) : Decimal(item.glucose).asMmolL
+            // The primary value: smoothed when smoothing is on, as the loop doses from.
+            let primary = Decimal(item.primaryGlucose(smoothing: isSmoothingEnabled))
+            let glucoseToDisplay = units == .mgdL ? primary : primary.asMmolL
 
             if item.isManual {
                 PointMark(
@@ -58,15 +60,16 @@ struct GlucoseChartView: ChartContent {
                 .symbol(.circle)
             }
 
-            if isSmoothingEnabled, let smoothedGlucose = item.smoothedGlucose, smoothedGlucose != 0 {
-                let smoothedGlucoseForDisplay: Decimal = units == .mgdL ? smoothedGlucose.decimalValue : smoothedGlucose
-                    .decimalValue.asMmolL
+            // With smoothing on, the CGM's raw readings as a faint line behind the smoothed points.
+            if !item.isManual, item.primaryGlucoseKind(smoothing: isSmoothingEnabled) == .smoothed {
+                let raw = Decimal(item.glucose)
                 LineMark(
                     x: .value("Time", item.date ?? Date(), unit: .second),
-                    y: .value("Value", smoothedGlucoseForDisplay),
-                    series: .value("Type", "Smoothed")
+                    y: .value("Value", units == .mgdL ? raw : raw.asMmolL),
+                    series: .value("Type", "Raw")
                 )
-                .foregroundStyle(Color.secondary)
+                .foregroundStyle(Color.secondary.opacity(0.35))
+                .lineStyle(StrokeStyle(lineWidth: 1))
             }
         }
     }

@@ -658,7 +658,7 @@ final class BaseGarminManager: NSObject, GarminManager, Injectable {
             for (index, glucose) in glucoseObjects.enumerated() {
                 guard index < entriesToSend else { break }
 
-                let glucoseValue = glucose.glucose
+                let glucoseValue = glucose.primaryGlucose
 
                 var watchState = GarminWatchState()
 
@@ -678,7 +678,7 @@ final class BaseGarminManager: NSObject, GarminManager, Injectable {
 
                     // Delta calculation
                     if glucoseObjects.count > 1 {
-                        watchState.delta = glucose.glucose - glucoseObjects[1].glucose
+                        watchState.delta = glucose.primaryGlucose - glucoseObjects[1].primaryGlucose
                     } else {
                         watchState.delta = 0
                     }

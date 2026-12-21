@@ -14,7 +14,7 @@ func selectionMarkColor(
     let isDynamicColorScheme = glucoseColorScheme == .dynamicColor
 
     return Trio.getDynamicGlucoseColor(
-        glucoseValue: Decimal(glucose.glucose),
+        glucoseValue: Decimal(glucose.primaryGlucose),
         highGlucoseColorValue: isDynamicColorScheme ? hardCodedHigh : highGlucose,
         lowGlucoseColorValue: isDynamicColorScheme ? hardCodedLow : lowGlucose,
         targetGlucose: currentGlucoseTarget,
@@ -143,35 +143,30 @@ struct ChartSelectionRow: View {
         .lineLimit(1)
     }
 
-    /// The reading under the drop and, with smoothing on, the smoothed value in brackets
-    /// behind it — marked with the same sparkles glyph the History tab puts on a smoothed
-    /// reading. Only the drop and the raw value take the glucose color, so the bracketed
-    /// value can't be misread as a second state.
+    /// The reading under the drop: the primary value, marked with the sparkles glyph the History
+    /// tab uses when it is smoothed, and then the CGM's raw value in brackets. Only the drop and
+    /// the primary value take the glucose color, so the bracketed value can't be misread as a
+    /// second state.
     @ViewBuilder private var glucoseGroup: some View {
+        let isSmoothed = selectedGlucose.primaryGlucoseKind(smoothing: isSmoothingEnabled) == .smoothed
+        let value = Text(Decimal(selectedGlucose.primaryGlucose(smoothing: isSmoothingEnabled)).formatted(for: units))
+        let reading = (isSmoothed ? Text(Image(systemName: "sparkles")) + Text(verbatim: " ") + value : value)
+            .foregroundStyle(pointMarkColor)
         // verbatim: brackets have nothing to translate, and Xcode would otherwise extract
         // them into the string catalog
-        let reading = Text(Decimal(selectedGlucose.glucose).formatted(for: units)).foregroundStyle(pointMarkColor)
-        let smoothed = smoothedToDisplay.map {
-            (
-                Text(verbatim: "(")
-                    + Text(Image(systemName: "sparkles"))
-                    + Text(verbatim: " ")
-                    + Text($0.formatted(for: units))
-                    + Text(verbatim: ")")
-            ).foregroundStyle(.secondary)
-        }
+        let raw = isSmoothed ? (
+            Text(verbatim: "(")
+                + Text("raw", comment: "The CGM's unsmoothed value, shown after the smoothed one")
+                + Text(verbatim: " ")
+                + Text(Decimal(selectedGlucose.glucose).formatted(for: units))
+                + Text(verbatim: ")")
+        ).foregroundStyle(.secondary) : nil
 
         item(
             icon: "drop.fill",
             tint: pointMarkColor,
-            value: smoothed.map { reading + Text(verbatim: " ") + $0 } ?? reading
+            value: raw.map { reading + Text(verbatim: " ") + $0 } ?? reading
         )
-    }
-
-    /// The smoothed reading in mg/dL, or nil with smoothing off or no smoothed value.
-    private var smoothedToDisplay: Decimal? {
-        guard isSmoothingEnabled, let smoothed = selectedGlucose.smoothedGlucose else { return nil }
-        return smoothed.decimalValue
     }
 
     /// One value plus its glyph.
