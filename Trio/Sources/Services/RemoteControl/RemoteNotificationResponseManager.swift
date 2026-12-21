@@ -17,6 +17,41 @@ struct RemoteCommandAck: Sendable {
     let result: Result
 }
 
+/// Where a remote calibration stands, sent with each reply to a `calibrate` command: first when
+/// Trio refuses or queues it, then once more when the sensor answers or the calibration ends unsent.
+struct RemoteCalibrationStatus: Encodable, Equatable, Sendable {
+    enum Status: String, Encodable, Sendable {
+        /// Trio did not pass it to the sensor (see `reason`).
+        case refused
+        /// Passed to the CGM; it reaches the sensor at its next connection, within about 5 minutes.
+        case queued
+        /// The sensor took it. A G6 transmitter only confirms receipt.
+        case accepted
+        /// The sensor refused it (see `reason`).
+        case rejected
+        /// Not sent: the sensor did not connect while the finger stick was recent enough.
+        case expired
+        /// A newer calibration took its place before the sensor got it.
+        case replaced
+        /// Trio heard nothing back about it in time.
+        case unknown
+    }
+
+    let status: Status
+    /// The finger-stick value, mg/dL.
+    let glucose: Int
+    /// When the finger stick was measured, seconds since 1970.
+    let measuredAt: TimeInterval
+    let reason: String?
+
+    enum CodingKeys: String, CodingKey {
+        case status
+        case glucose
+        case measuredAt = "measured_at"
+        case reason
+    }
+}
+
 class RemoteNotificationResponseManager {
     static let shared = RemoteNotificationResponseManager()
 
@@ -30,6 +65,8 @@ class RemoteNotificationResponseManager {
         let commandId: String?
         let mealId: String?
         let result: String?
+        /// Only on replies to a `calibrate` command; left out of the JSON otherwise.
+        var calibration: RemoteCalibrationStatus? = nil
 
         enum CodingKeys: String, CodingKey {
             case aps
@@ -39,6 +76,7 @@ class RemoteNotificationResponseManager {
             case commandId = "command_id"
             case mealId = "meal_id"
             case result
+            case calibration
         }
     }
 
@@ -69,7 +107,8 @@ class RemoteNotificationResponseManager {
         success: Bool,
         message: String,
         ack: RemoteCommandAck? = nil,
-        commandId: String? = nil
+        commandId: String? = nil,
+        calibration: RemoteCalibrationStatus? = nil
     ) async {
         let addresses = returnInfos.filter { !$0.deviceToken.isEmpty }
         guard !addresses.isEmpty else {
@@ -89,7 +128,8 @@ class RemoteNotificationResponseManager {
             timestamp: Date().timeIntervalSince1970,
             commandId: ack?.commandId ?? commandId,
             mealId: ack?.mealId,
-            result: ack?.result.rawValue
+            result: ack?.result.rawValue,
+            calibration: calibration
         )
 
         for returnInfo in addresses {

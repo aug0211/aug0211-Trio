@@ -15,6 +15,7 @@ class TrioRemoteControl: Injectable {
     @Injected() internal var carbEntryMutationService: CarbEntryMutationService!
     @Injected() internal var apsManager: APSManager!
     @Injected() internal var therapyProfileManager: TherapyProfileManager!
+    @Injected() internal var fetchGlucoseManager: FetchGlucoseManager!
 
     /// How long before now a command may have been sent.
     static let timeWindow: TimeInterval = 720
@@ -167,6 +168,8 @@ class TrioRemoteControl: Injectable {
             await handleDeleteProfileCommand(commandPayload)
         case .saveScheduledSwitches:
             await handleSaveScheduledSwitchesCommand(commandPayload)
+        case .calibrate:
+            await handleCalibrateCommand(commandPayload)
         case .unknown:
             await logError(
                 "Command rejected: unsupported command type.",
@@ -237,7 +240,9 @@ struct HandledRemoteCommands: Codable, Equatable {
             payload.duration.map(String.init) ?? "-",
             payload.overrideName ?? "-",
             payload.scheduledTime.map { "\($0)" } ?? "-",
-            payload.mealId ?? "-"
+            payload.mealId ?? "-",
+            payload.calibrationGlucose.map { "\($0)" } ?? "-",
+            payload.measuredAt.map { "\($0)" } ?? "-"
         ]
         return "content:" + values.joined(separator: "|")
     }

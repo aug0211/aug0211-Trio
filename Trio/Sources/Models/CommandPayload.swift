@@ -33,6 +33,10 @@ struct CommandPayload: Decodable, Sendable {
     var watchReturnNotification: ReturnNotificationInfo?
     /// Newest Nightscout `_id` among the treatments the sender had fetched when it sent the command.
     var knownThroughId: String?
+    /// `calibrate`: the finger-stick value, mg/dL.
+    var calibrationGlucose: Decimal?
+    /// `calibrate`: when the finger stick was measured (seconds since 1970). The send time when absent.
+    var measuredAt: TimeInterval?
 
     /// Nightscout `id` of the meal root or of one of its carb equivalents.
     var mealHandle: UUID? {
@@ -90,6 +94,8 @@ struct CommandPayload: Decodable, Sendable {
         case returnNotification = "return_notification"
         case watchReturnNotification = "watch_return_notification"
         case knownThroughId = "known_through_id"
+        case calibrationGlucose = "calibration_glucose"
+        case measuredAt = "measured_at"
     }
 
     func humanReadableDescription() -> String {
@@ -140,6 +146,10 @@ struct CommandPayload: Decodable, Sendable {
             description += "Delete Profile command."
         case .saveScheduledSwitches:
             description += "Save Scheduled Switches command with \(scheduledSwitches?.count ?? 0) entries."
+        case .calibrate:
+            let value = calibrationGlucose.map { "\($0) mg/dL" } ?? "unknown value"
+            let measured = measuredAt.map { " measured \(Date(timeIntervalSince1970: $0).formatted(.dateAndTime))" } ?? ""
+            description += "CGM calibration: \(value)\(measured)."
         case .unknown:
             description += "Unknown command."
         }
@@ -167,6 +177,7 @@ extension TrioRemoteControl {
         case saveProfile = "save_profile"
         case deleteProfile = "delete_profile"
         case saveScheduledSwitches = "save_scheduled_switches"
+        case calibrate
         /// Command types from newer senders decode to this case and are rejected with an ack.
         case unknown
 
@@ -204,6 +215,8 @@ extension TrioRemoteControl {
                 return "Delete Profile"
             case .saveScheduledSwitches:
                 return "Save Scheduled Switches"
+            case .calibrate:
+                return "CGM Calibration"
             case .unknown:
                 return "Unknown"
             }
