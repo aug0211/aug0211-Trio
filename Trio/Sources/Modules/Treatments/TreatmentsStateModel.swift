@@ -881,8 +881,9 @@ extension Treatments.StateModel {
         // Store all objects for the forecast graph
         glucoseFromPersistence = objects
 
-        // Always use the most recent reading for current glucose
-        let lastGlucose = objects.first?.glucose ?? 0
+        // Always use the most recent reading for current glucose: the primary value, smoothed when
+        // smoothing is on, as the loop doses from.
+        let lastGlucose = objects.first?.primaryGlucose ?? 0
 
         // Filter for readings less than 20 minutes old
         let twentyMinutesAgo = Date().addingTimeInterval(-20 * 60)
@@ -893,7 +894,7 @@ extension Treatments.StateModel {
 
         // Calculate delta using newest and oldest readings within 20-minute window
         let delta: Decimal
-        if let newestInWindow = recentObjects.first?.glucose, let oldestInWindow = recentObjects.last?.glucose {
+        if let newestInWindow = recentObjects.first?.primaryGlucose, let oldestInWindow = recentObjects.last?.primaryGlucose {
             // Newest is at index 0, oldest is at the last index
             delta = Decimal(newestInWindow) - Decimal(oldestInWindow)
         } else {

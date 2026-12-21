@@ -209,8 +209,9 @@ final class BaseBolusCalculationManager: BolusCalculationManager, Injectable {
     /// - Parameter objects: Array of GlucoseStored objects
     /// - Returns: GlucoseVariables containing current blood glucose and delta
     private func updateGlucoseVariables(with objects: [GlucoseStored]) -> GlucoseVariables {
-        // Always use the most recent reading for current glucose regardless of time
-        let lastGlucose = objects.first?.glucose ?? 0
+        // Always use the most recent reading for current glucose regardless of time. The primary
+        // value: smoothed when smoothing is on, as the loop doses from.
+        let lastGlucose = objects.first?.primaryGlucose ?? 0
 
         // Filter for readings less than 20 minutes old
         let twentyMinutesAgo = Date().addingTimeInterval(-20 * 60)
@@ -223,8 +224,8 @@ final class BaseBolusCalculationManager: BolusCalculationManager, Injectable {
         let delta: Decimal
         if recentObjects.count >= 2 {
             // Newest is at index 0, oldest is at the last index
-            let newestInWindow = recentObjects.first?.glucose ?? 0
-            let oldestInWindow = recentObjects.last?.glucose ?? 0
+            let newestInWindow = recentObjects.first?.primaryGlucose ?? 0
+            let oldestInWindow = recentObjects.last?.primaryGlucose ?? 0
             delta = Decimal(newestInWindow) - Decimal(oldestInWindow)
         } else {
             // Not enough data points in the window
