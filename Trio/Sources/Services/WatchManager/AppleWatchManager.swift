@@ -102,6 +102,14 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
             }
             .store(in: &subscriptions)
 
+        // A held reading's smoothing pass has run: send the smoothed reading.
+        Foundation.NotificationCenter.default.publisher(for: .glucoseSmoothingDidFinish)
+            .receive(on: DispatchQueue.global(qos: .background))
+            .sink { [weak self] _ in
+                self?.scheduleWatchStatePush()
+            }
+            .store(in: &subscriptions)
+
         iobService.iobPublisher
             .receive(on: DispatchQueue.global(qos: .background))
             .sink { [weak self] _ in
@@ -522,7 +530,11 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
                 throw CoreDataError.fetchError(function: #function, file: #file)
             }
 
-            return fetchedResults.map(\.objectID)
+            // Newest first: a new reading waits for its smoothing pass (see GlucoseSmoothingGate),
+            // so the watch keeps the previous reading until the smoothed one is in.
+            return fetchedResults
+                .drop(while: { GlucoseSmoothingGate.shared.isHeld($0.date) })
+                .map(\.objectID)
         }
     }
 

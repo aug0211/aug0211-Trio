@@ -21,7 +21,9 @@ extension LiveActivityManager {
                 throw CoreDataError.fetchError(function: #function, file: #file)
             }
 
-            return glucoseResults.map {
+            // Newest first: a new reading waits for its smoothing pass (see GlucoseSmoothingGate), so
+            // the Live Activity keeps the previous reading until the smoothed one is in.
+            return glucoseResults.drop(while: { GlucoseSmoothingGate.shared.isHeld($0.date) }).map {
                 GlucoseData(glucose: Int($0.primaryGlucose), date: $0.date ?? Date(), direction: $0.directionEnum)
             }
         }

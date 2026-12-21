@@ -302,6 +302,14 @@ extension Treatments {
                 .receive(on: DispatchQueue.main)
                 .weakAssign(to: \.bolusStatus, on: self)
                 .store(in: &lifetime)
+
+            // A held reading's smoothing pass has run: draw the smoothed reading.
+            Foundation.NotificationCenter.default.publisher(for: .glucoseSmoothingDidFinish)
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] _ in
+                    Task { @MainActor in self?.updateGlucoseFromController() }
+                }
+                .store(in: &lifetime)
         }
 
         func cancelBolus() {
@@ -878,8 +886,10 @@ extension Treatments.StateModel {
     @MainActor private func updateGlucoseFromController() {
         guard let objects = glucoseController.fetchedObjects else { return }
 
-        // Store all objects for the forecast graph
-        glucoseFromPersistence = objects
+        // Store all objects for the forecast graph. Newest first: a new reading waits for its
+        // smoothing pass (see GlucoseSmoothingGate), so the chart keeps the previous reading until
+        // the smoothed one is in.
+        glucoseFromPersistence = Array(objects.drop(while: { GlucoseSmoothingGate.shared.isHeld($0.date) }))
 
         // Always use the most recent reading for current glucose: the primary value, smoothed when
         // smoothing is on, as the loop doses from.

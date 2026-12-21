@@ -103,6 +103,16 @@ final class GlucoseSmoothingGate {
         NotificationCenter.default.post(name: .glucoseSmoothingDidFinish, object: nil)
     }
 
+    /// `readings` (oldest first) without the newest ones still waiting for their smoothing pass,
+    /// for displays that keep showing the previous reading until the smoothed one is in.
+    func withoutHeldNewest(_ readings: [GlucoseStored], now: Date = Date()) -> [GlucoseStored] {
+        var end = readings.endIndex
+        while end > readings.startIndex, isHeld(readings[end - 1].date, now: now) {
+            end -= 1
+        }
+        return Array(readings[..<end])
+    }
+
     /// Whether the reading dated `readingDate` is waiting for its smoothing pass.
     func isHeld(_ readingDate: Date?, now: Date = Date()) -> Bool {
         guard let readingDate else { return false }

@@ -148,6 +148,11 @@ final class LiveActivityData: ObservableObject {
             Task { await self?.loadGlucose() }
         }.store(in: &subscriptions)
 
+        // A held reading's smoothing pass has run: show the smoothed reading.
+        Foundation.NotificationCenter.default.publisher(for: .glucoseSmoothingDidFinish).sink { [weak self] _ in
+            Task { await self?.loadGlucose() }
+        }.store(in: &subscriptions)
+
         coreDataPublisher?.filteredByEntityName("OrefDetermination")
             .debounce(for: .seconds(2), scheduler: DispatchQueue.global(qos: .utility))
             .sink { [weak self] _ in
