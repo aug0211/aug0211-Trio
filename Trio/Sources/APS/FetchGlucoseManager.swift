@@ -371,11 +371,14 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
         debug(.cgm, "Storing \(filtered.count) new glucose readings")
 
         try await glucoseStorage.storeGlucose(filtered)
+        let filteredDates = filtered.map(\.dateString)
+        GlucoseTimeline.shared.mark(.saved, filteredDates)
 
         if smoothingIsOn {
             let smoothingContext = CoreDataStack.shared.newTaskContext()
             smoothingContext.name = "smoothingGlucose"
             await applyGlucoseSmoothing(context: smoothingContext)
+            GlucoseTimeline.shared.mark(.smoothed, filteredDates)
         }
 
         // Push the fresh reading schedule so the pump can align its BLE heartbeat

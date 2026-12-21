@@ -979,6 +979,8 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
             return
         }
 
+        let readingDates = glucose.map(\.dateString)
+        GlucoseTimeline.shared.mark(.uploadStarted, readingDates)
         do {
             let new = try await readingsNightscoutLacks(glucose, nightscout: nightscout)
 
@@ -986,6 +988,7 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
             for chunk in new.chunks(ofCount: 100) {
                 try await nightscout.uploadGlucose(Array(chunk))
             }
+            GlucoseTimeline.shared.uploaded(readingDates)
 
             // If successful, update the isUploadedToNS property of the GlucoseStored objects
             await updateGlucoseAsUploaded(glucose)
@@ -1005,6 +1008,7 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
         else { return glucose }
         let existing = try await nightscout.fetchLastGlucose(sinceDate: oldest.addingTimeInterval(-Self.sameReading))
             .map(\.dateString)
+        GlucoseTimeline.shared.mark(.nightscoutChecked, glucose.map(\.dateString))
         return Self.readings(glucose, notIn: existing)
     }
 

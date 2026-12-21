@@ -189,6 +189,7 @@ extension PluginSource: CGMManagerDelegate {
 
             switch self.readCGMResult(readingResult: readingResult) {
             case let .success(glucose):
+                GlucoseTimeline.shared.received(glucose.map(\.dateString))
                 self.glucoseManager?.newGlucoseFromCgmManager(newGlucose: glucose)
             case let .failure(error):
                 debug(.cgm, "CGM reading not usable: \(error.localizedDescription)")
