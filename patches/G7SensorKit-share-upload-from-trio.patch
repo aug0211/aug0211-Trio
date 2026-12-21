@@ -1,0 +1,42 @@
+diff --git a/G7SensorKit/G7SensorKit/G7CGMManager/G7CGMManager.swift b/G7SensorKit/G7SensorKit/G7CGMManager/G7CGMManager.swift
+index 8e50dfc..9c360e6 100644
+--- a/G7SensorKit/G7SensorKit/G7CGMManager/G7CGMManager.swift
++++ b/G7SensorKit/G7SensorKit/G7CGMManager/G7CGMManager.swift
+@@ -1228,10 +1228,20 @@ extension G7CGMManager: G7SensorDelegate {
+             }
+         }
+         shareUploader = uploader
+-        // Recent readings that have not been sent yet.
+-        if let latest = state.latestReading, let latestDate = state.latestReadingTimestamp, let glucose = latest.glucose, latest.hasReliableGlucose, !latest.glucoseIsDisplayOnly {
+-            uploader.enqueue([G7ShareReading(date: latestDate, glucose: Int(glucose), trend: latest.trendType)])
+-        }
++    }
++
++    /// Whether readings passed to `uploadToShare(_:)` are uploaded: signed in to Share, and
++    /// connected directly (while eavesdropping, the Dexcom app uploads the readings itself).
++    public var isUploadingToShare: Bool {
++        shareUploader != nil && state.sessionMode == .direct
++    }
++
++    /// Uploads readings to Dexcom Share, in place of the readings the sensor sent: the host app
++    /// passes the value it treats as each reading. Readings at or before the last one uploaded
++    /// are ignored, so each goes up once. Call on `delegateQueue`.
++    public func uploadToShare(_ readings: [G7ShareReading]) {
++        guard isUploadingToShare, !readings.isEmpty else { return }
++        shareUploader?.enqueue(readings)
+     }
+ 
+     // MARK: - Calibration
+@@ -1551,10 +1561,8 @@ extension G7CGMManager: G7SensorDelegate {
+         let unit = LoopUnit.milligramsPerDeciliter
+         let quantity = LoopQuantity(unit: unit, doubleValue: Double(min(max(glucose, GlucoseLimits.minimum), GlucoseLimits.maximum)))
+ 
+-        // While eavesdropping the Dexcom app uploads the readings itself.
+-        if !message.glucoseIsDisplayOnly, state.sessionMode == .direct {
+-            shareUploader?.enqueue([G7ShareReading(date: latestReadingTimestamp, glucose: Int(glucose), trend: message.trendType)])
+-        }
++        // Readings go to Dexcom Share through `uploadToShare(_:)`, from the host app, which
++        // sends the value it treats as the reading (smoothed, when it smooths).
+ 
+         updateDelegate(with: .newData([
+             NewGlucoseSample(

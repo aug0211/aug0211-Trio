@@ -44,7 +44,7 @@ index 956d3b6..1e57037 100644
  				3D85A309CDAA70C948DB7D06 /* HKUnit.swift in Sources */,
  				25B13BDAFD609EC61E01ED42 /* LocalizedString.swift in Sources */,
 diff --git a/G6SensorKit/G6SensorKit/G6CGMManager.swift b/G6SensorKit/G6SensorKit/G6CGMManager.swift
-index b74401e..cde81d1 100644
+index b74401e..fa50e68 100644
 --- a/G6SensorKit/G6SensorKit/G6CGMManager.swift
 +++ b/G6SensorKit/G6SensorKit/G6CGMManager.swift
 @@ -125,6 +125,10 @@ public final class G6CGMManager: CGMManager {
@@ -100,15 +100,16 @@ index b74401e..cde81d1 100644
          await delegate?.cgmManagerWantsDeletion(self)
      }
  
-@@ -1102,6 +1113,7 @@ extension G6CGMManager: TransmitterSessionDelegate {
+@@ -1101,6 +1112,8 @@ extension G6CGMManager: TransmitterSessionDelegate {
+         }
      }
  
++    /// Readings go to Dexcom Share through `uploadToShare(_:)`, from the host app, which sends
++    /// the value it treats as the reading (smoothed, when it smooths).
      private func deliver(_ samples: [NewGlucoseSample]) {
-+        lockedShareUploader.value?.enqueue(samples.compactMap(G6ShareReading.init(sample:)))
          delegate.notify { delegate in
              delegate?.cgmManager(self, hasNew: .newData(samples))
-         }
-@@ -1167,6 +1179,169 @@ extension G6CGMManager: TransmitterSessionDelegate {
+@@ -1167,6 +1180,172 @@ extension G6CGMManager: TransmitterSessionDelegate {
  }
  
  
@@ -260,17 +261,20 @@ index b74401e..cde81d1 100644
 +            return
 +        }
 +        log.default("Dexcom Share upload started")
++    }
 +
-+        // Readings from before this start that have not been sent yet, such
-+        // as those since the last upload before a relaunch.
-+        uploader.enqueue(state.recentReadings.compactMap { reading -> G6ShareReading? in
-+            guard !reading.isDisplayOnly else {
-+                return nil
-+            }
-+            let trend = G6TrendArrow(dexcomRateMgDLPerMinute: reading.trendRateMgDLPerMinute)
-+                .flatMap { GlucoseTrend(rawValue: $0.rawValue) }
-+            return G6ShareReading(date: reading.date, glucose: Int(reading.glucoseMgDL.rounded()), trend: trend)
-+        })
++    /// Whether readings passed to `uploadToShare(_:)` are uploaded: signed in to Share, with a
++    /// receiver serial, in direct mode (in passive mode the Dexcom app uploads the readings).
++    public var isUploadingToShare: Bool {
++        lockedShareUploader.value != nil
++    }
++
++    /// Uploads readings to Dexcom Share, in place of the readings the transmitter sent: the host
++    /// app passes the value it treats as each reading. Readings at or before the last one
++    /// uploaded are ignored, so each goes up once.
++    public func uploadToShare(_ readings: [G6ShareReading]) {
++        guard !readings.isEmpty else { return }
++        lockedShareUploader.value?.enqueue(readings)
 +    }
 +}
 +

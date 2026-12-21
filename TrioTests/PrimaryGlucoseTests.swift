@@ -1,5 +1,6 @@
 import CoreData
 import Foundation
+import LoopKit
 import Testing
 
 @testable import Trio
@@ -82,7 +83,10 @@ import Testing
 
         let decoded = try JSONCoding.decoder.decode(
             BloodGlucose.self,
-            from: Data(#"{"sgv":98,"rawSgv":111.0,"sgvKind":"smoothed","date":1800000000000,"dateString":"2027-01-15T08:00:00.000Z"}"#.utf8)
+            from: Data(
+                #"{"sgv":98,"rawSgv":111.0,"sgvKind":"smoothed","date":1800000000000,"dateString":"2027-01-15T08:00:00.000Z"}"#
+                    .utf8
+            )
         )
         #expect(decoded.rawSgv == 111)
         #expect(decoded.sgvKind == "smoothed")
@@ -152,6 +156,18 @@ import Testing
         #expect(GlucoseAlertCoordinator.alarmValue(for: .urgentLow, primary: 52, raw: 58) == 52)
         #expect(GlucoseAlertCoordinator.alarmValue(for: .low, primary: 72, raw: 66) == 72)
         #expect(GlucoseAlertCoordinator.alarmValue(for: .high, primary: 175, raw: 185) == 175)
+    }
+
+    @Test("CGM arrows map to Dexcom Share's trends") func shareTrend() {
+        #expect(DexcomShareUploadRelay.shareTrend(.doubleUp) == .upUpUp)
+        #expect(DexcomShareUploadRelay.shareTrend(.singleUp) == .upUp)
+        #expect(DexcomShareUploadRelay.shareTrend(.fortyFiveUp) == .up)
+        #expect(DexcomShareUploadRelay.shareTrend(.flat) == .flat)
+        #expect(DexcomShareUploadRelay.shareTrend(.fortyFiveDown) == .down)
+        #expect(DexcomShareUploadRelay.shareTrend(.singleDown) == .downDown)
+        #expect(DexcomShareUploadRelay.shareTrend(.doubleDown) == .downDownDown)
+        #expect(DexcomShareUploadRelay.shareTrend(.notComputable) == nil)
+        #expect(DexcomShareUploadRelay.shareTrend(nil) == nil)
     }
 
     @Test("Device status says whether smoothing is on") func deviceStatus() throws {

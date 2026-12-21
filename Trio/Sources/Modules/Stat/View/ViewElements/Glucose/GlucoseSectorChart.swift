@@ -34,9 +34,13 @@ struct GlucoseSectorChart: View {
                 let high = glucose.filter { $0.primaryGlucose > Int(highLimit) }.count
                 // TITR: selected lower threshold to 140 mg/dL.
                 let tight = glucose
-                    .filter { $0.primaryGlucose >= timeInRangeType.bottomThreshold && $0.primaryGlucose <= timeInRangeType.topThreshold }.count
+                    .filter {
+                        $0.primaryGlucose >= timeInRangeType.bottomThreshold && $0.primaryGlucose <= timeInRangeType.topThreshold
+                    }.count
                 // TIR: selected lower threshold to 180 mg/dL.
-                let normal = glucose.filter { $0.primaryGlucose >= timeInRangeType.bottomThreshold && $0.primaryGlucose <= Int(highLimit) }
+                let normal = glucose.filter {
+                    $0.primaryGlucose >= timeInRangeType.bottomThreshold && $0.primaryGlucose <= Int(highLimit)
+                }
                     .count
                 // Daily details retain a fixed below-70 measure.
                 let low = glucose.filter { $0.primaryGlucose < (showChart ? Int(timeInRangeType.bottomThreshold) : 70) }.count
@@ -299,8 +303,12 @@ struct GlucoseSectorChart: View {
 
         case .inRange:
             let tight = glucose
-                .filter { $0.primaryGlucose >= Int(timeInRangeType.bottomThreshold) && $0.primaryGlucose <= timeInRangeType.topThreshold }.count
-            let glucoseValues = glucose.filter { $0.primaryGlucose >= timeInRangeType.bottomThreshold && $0.primaryGlucose <= Int(highLimit) }
+                .filter {
+                    $0.primaryGlucose >= Int(timeInRangeType.bottomThreshold) && $0.primaryGlucose <= timeInRangeType.topThreshold
+                }.count
+            let glucoseValues = glucose.filter {
+                $0.primaryGlucose >= timeInRangeType.bottomThreshold && $0.primaryGlucose <= Int(highLimit)
+            }
             let glucoseValuesAsInt = glucoseValues.map { Int($0.primaryGlucose) }
             let (average, median, standardDeviation) = calculateDetailedStatistics(for: glucoseValuesAsInt)
 

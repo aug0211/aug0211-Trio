@@ -27,6 +27,9 @@ final class PluginSource: GlucoseSource {
     /// Recovers Dexcom G6 readings that Bluetooth missed, from Dexcom Share.
     private var shareFallback: DexcomShareFallback?
 
+    /// Sends readings to Dexcom Share, smoothed when smoothing is on, through the CGM's uploader.
+    private var shareUploadRelay: DexcomShareUploadRelay?
+
     /// CGM readings dated further ahead of the phone's clock than this are dropped.
     fileprivate static let futureReadingTolerance: TimeInterval = 5 * 60
 
@@ -51,6 +54,11 @@ final class PluginSource: GlucoseSource {
             processQueue: processQueue,
             glucoseStorage: glucoseStorage,
             deviceLogStore: deviceLogStore
+        )
+        shareUploadRelay = DexcomShareUploadRelay(
+            source: self,
+            processQueue: processQueue,
+            glucoseStorage: glucoseStorage
         )
     }
 
