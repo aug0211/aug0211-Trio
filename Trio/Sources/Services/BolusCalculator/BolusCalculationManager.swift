@@ -208,7 +208,10 @@ final class BaseBolusCalculationManager: BolusCalculationManager, Injectable {
     /// Updates glucose-related variables based on recent readings
     /// - Parameter objects: Array of GlucoseStored objects
     /// - Returns: GlucoseVariables containing current blood glucose and delta
-    private func updateGlucoseVariables(with objects: [GlucoseStored]) -> GlucoseVariables {
+    private func updateGlucoseVariables(with allObjects: [GlucoseStored]) -> GlucoseVariables {
+        // Newest first. A new reading waits for its smoothing pass (see GlucoseSmoothingGate), as
+        // every display of it does, so the calculator always matches what is on screen.
+        let objects = Array(allObjects.drop(while: { GlucoseSmoothingGate.shared.isHeld($0.date) }))
         // Always use the most recent reading for current glucose regardless of time. The primary
         // value: smoothed when smoothing is on, as the loop doses from.
         let lastGlucose = objects.first?.primaryGlucose ?? 0

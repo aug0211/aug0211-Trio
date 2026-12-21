@@ -303,11 +303,16 @@ extension Treatments {
                 .weakAssign(to: \.bolusStatus, on: self)
                 .store(in: &lifetime)
 
-            // A held reading's smoothing pass has run: draw the smoothed reading.
+            // A held reading's smoothing pass has run: draw the smoothed reading, and recalculate
+            // the suggestion with it.
             Foundation.NotificationCenter.default.publisher(for: .glucoseSmoothingDidFinish)
                 .receive(on: DispatchQueue.main)
                 .sink { [weak self] _ in
-                    Task { @MainActor in self?.updateGlucoseFromController() }
+                    Task { @MainActor in
+                        guard let self, self.isActive else { return }
+                        self.updateGlucoseFromController()
+                        self.scheduleInsulinAndForecastUpdate()
+                    }
                 }
                 .store(in: &lifetime)
         }
@@ -889,15 +894,17 @@ extension Treatments.StateModel {
         // Store all objects for the forecast graph. Newest first: a new reading waits for its
         // smoothing pass (see GlucoseSmoothingGate), so the chart keeps the previous reading until
         // the smoothed one is in.
-        glucoseFromPersistence = Array(objects.drop(while: { GlucoseSmoothingGate.shared.isHeld($0.date) }))
+        let shown = Array(objects.drop(while: { GlucoseSmoothingGate.shared.isHeld($0.date) }))
+        glucoseFromPersistence = shown
 
         // Always use the most recent reading for current glucose: the primary value, smoothed when
         // smoothing is on, as the loop doses from.
-        let lastGlucose = objects.first?.primaryGlucose ?? 0
+        // The calculator waits for it too, so it always matches the chart.
+        let lastGlucose = shown.first?.primaryGlucose ?? 0
 
         // Filter for readings less than 20 minutes old
         let twentyMinutesAgo = Date().addingTimeInterval(-20 * 60)
-        let recentObjects = objects.filter {
+        let recentObjects = shown.filter {
             guard let date = $0.date else { return false }
             return date > twentyMinutesAgo
         }
