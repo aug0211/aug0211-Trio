@@ -61,12 +61,14 @@ final class BaseSettingsManager: SettingsManager, Injectable {
         settings = storage.retrieve(OpenAPS.Trio.settings, as: TrioSettings.self)
             ?? TrioSettings(from: OpenAPS.defaults(for: OpenAPS.Trio.settings))
             ?? TrioSettings()
-        GlucoseSmoothing.isEnabled = settings.smoothGlucose
 
         preferences =
             storage.retrieve(OpenAPS.Settings.preferences, as: Preferences.self)
                 ?? Preferences(from: OpenAPS.defaults(for: OpenAPS.Settings.preferences))
                 ?? Preferences()
+
+        // after every stored property is set; the didSet above doesn't run from init
+        GlucoseSmoothing.isEnabled = settings.smoothGlucose
 
         injectServices(resolver)
     }
