@@ -6,8 +6,9 @@ extension Home.StateModel {
     /// Auggie: the floor is pinned to 0 and the ceiling to 300 mg/dL; the ceiling
     /// jumps to 400 only when an actual reading exceeds 300. Forecasts are ignored.
     /// Runs on the main actor since the inputs are viewContext managed objects.
+    /// The ceiling covers both the raw readings and the smoothed points, whichever reaches higher.
     @MainActor func updateGlucoseChartYAxis(glucoseValues: [GlucoseStored]) {
-        let maxGlucose = glucoseValues.map { Decimal($0.glucose) }.max() ?? 0
+        let maxGlucose = glucoseValues.map { Decimal(max($0.glucose, $0.primaryGlucose)) }.max() ?? 0
 
         minYAxisValue = 0
         maxYAxisValue = maxGlucose > 300 ? 400 : 300

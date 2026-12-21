@@ -113,7 +113,10 @@ struct ForecastChart: View {
     }
 
     private var maxGlucoseMgDl: Decimal {
-        let maxGlucose = state.glucoseFromPersistence.map({ Decimal($0.glucose) }).max() ?? 300
+        // raw readings and smoothed points, whichever reaches higher
+        let maxGlucose = state.glucoseFromPersistence
+            .map { Decimal(max($0.glucose, $0.primaryGlucose(smoothing: state.isSmoothingEnabled))) }
+            .max() ?? 300
         return maxGlucose > 300 ? 400 : 300
     }
 

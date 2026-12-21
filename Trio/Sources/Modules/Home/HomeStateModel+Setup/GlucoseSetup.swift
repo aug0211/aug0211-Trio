@@ -20,7 +20,17 @@ extension Home.StateModel {
     @MainActor func updateGlucoseFromController() {
         guard let objects = glucoseController.fetchedObjects else { return }
         glucoseFromPersistence = objects
-        latestTwoGlucoseValues = Array(objects.suffix(2))
+        // The headline waits for a new reading's smoothing pass (see GlucoseSmoothingGate), so it
+        // never shows the raw value first: it keeps the previous reading until the smoothed one
+        // is in. `.glucoseSmoothingDidFinish` refreshes it.
+        let shown = Array(objects.reversed().drop(while: { GlucoseSmoothingGate.shared.isHeld($0.date) }).reversed())
+        latestTwoGlucoseValues = Array(shown.suffix(2))
+        if shown.count < objects.count {
+            // A hold lapses after `maximumHold` without a notification if the pass never ends.
+            DispatchQueue.main.asyncAfter(deadline: .now() + GlucoseSmoothingGate.maximumHold + 1) { [weak self] in
+                self?.updateGlucoseFromController()
+            }
+        }
         updateGlucoseChartYAxis(glucoseValues: objects)
         refreshExtendedStatsPanel()
     }
