@@ -100,7 +100,7 @@ final class GlucoseSmoothingGate {
         let released = readingDates.compactMap { held.removeValue(forKey: $0) }
         lock.unlock()
         guard !released.isEmpty else { return }
-        NotificationCenter.default.post(name: .glucoseSmoothingDidFinish, object: nil)
+        Foundation.NotificationCenter.default.post(name: .glucoseSmoothingDidFinish, object: nil)
     }
 
     /// `readings` (oldest first) without the newest ones still waiting for their smoothing pass,

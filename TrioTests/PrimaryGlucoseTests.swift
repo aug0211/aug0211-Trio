@@ -124,12 +124,12 @@ import Testing
 
         final class Count: @unchecked Sendable { var value = 0 }
         let posted = Count()
-        let observer = NotificationCenter.default.addObserver(
+        let observer = Foundation.NotificationCenter.default.addObserver(
             forName: .glucoseSmoothingDidFinish,
             object: nil,
             queue: nil
         ) { _ in posted.value += 1 }
-        defer { NotificationCenter.default.removeObserver(observer) }
+        defer { Foundation.NotificationCenter.default.removeObserver(observer) }
 
         gate.release([date])
         #expect(!gate.isHeld(date, now: now))
