@@ -223,6 +223,14 @@ final class BaseGarminManager: NSObject, GarminManager, Injectable {
             }
             .store(in: &subscriptions)
 
+        // A held reading's smoothing pass has run: send the smoothed reading.
+        Foundation.NotificationCenter.default.publisher(for: .glucoseSmoothingDidFinish)
+            .receive(on: DispatchQueue.global(qos: .background))
+            .sink { [weak self] _ in
+                self?.handleGlucoseUpdate()
+            }
+            .store(in: &subscriptions)
+
         // IOB updates - also wait for determination like glucose does
         iobService.iobPublisher
             .receive(on: DispatchQueue.global(qos: .background))
@@ -474,14 +482,20 @@ final class BaseGarminManager: NSObject, GarminManager, Injectable {
             predicate: NSPredicate.glucose,
             key: "date",
             ascending: false,
-            fetchLimit: limit
+            // one more, for a newest reading that is held
+            fetchLimit: limit + 1
         )
 
         return try await context.perform {
             guard let fetchedResults = results as? [GlucoseStored] else {
                 throw CoreDataError.fetchError(function: #function, file: #file)
             }
-            return fetchedResults.map(\.objectID)
+            // A new reading waits for its smoothing pass (see GlucoseSmoothingGate), so the watch
+            // keeps the previous reading until the smoothed one is in.
+            return fetchedResults
+                .drop(while: { GlucoseSmoothingGate.shared.isHeld($0.date) })
+                .prefix(limit)
+                .map(\.objectID)
         }
     }
 

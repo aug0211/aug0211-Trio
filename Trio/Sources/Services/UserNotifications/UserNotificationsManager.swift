@@ -90,6 +90,11 @@ final class BaseUserNotificationsManager: NSObject, UserNotificationsManager, In
             .receive(on: DispatchQueue.global(qos: .background))
             .sink { [weak self] _ in Task { await self?.updateGlucoseBadge() } }
             .store(in: &subscriptions)
+        // A held reading's smoothing pass has run: show the smoothed reading.
+        Foundation.NotificationCenter.default.publisher(for: .glucoseSmoothingDidFinish)
+            .receive(on: DispatchQueue.global(qos: .background))
+            .sink { [weak self] _ in Task { await self?.updateGlucoseBadge() } }
+            .store(in: &subscriptions)
     }
 
     private func addAppBadge(glucose: Int?) {
@@ -149,7 +154,7 @@ final class BaseUserNotificationsManager: NSObject, UserNotificationsManager, In
             predicate: NSPredicate.predicateFor20MinAgo,
             key: "date",
             ascending: false,
-            fetchLimit: 3
+            fetchLimit: 4
         )
 
         return try await context.perform {
@@ -157,7 +162,12 @@ final class BaseUserNotificationsManager: NSObject, UserNotificationsManager, In
                 throw CoreDataError.fetchError(function: #function, file: #file)
             }
 
-            return fetchedResults.map(\.objectID)
+            // A new reading waits for its smoothing pass (see GlucoseSmoothingGate), so the badge
+            // keeps the previous reading until the smoothed one is in.
+            return fetchedResults
+                .drop(while: { GlucoseSmoothingGate.shared.isHeld($0.date) })
+                .prefix(3)
+                .map(\.objectID)
         }
     }
 

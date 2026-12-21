@@ -59,6 +59,18 @@ final class BaseContactImageManager: NSObject, ContactImageManager, Injectable {
             }
             .store(in: &subscriptions)
 
+        // A held reading's smoothing pass has run: show the smoothed reading.
+        Foundation.NotificationCenter.default.publisher(for: .glucoseSmoothingDidFinish)
+            .receive(on: DispatchQueue.global(qos: .background))
+            .sink { [weak self] _ in
+                guard let self = self else { return }
+                Task {
+                    await self.updateContactImageState()
+                    await self.updateContactImages()
+                }
+            }
+            .store(in: &subscriptions)
+
         iobService.iobPublisher
             .receive(on: DispatchQueue.global(qos: .background))
             .sink { [weak self] _ in
@@ -117,7 +129,7 @@ final class BaseContactImageManager: NSObject, ContactImageManager, Injectable {
             predicate: NSPredicate.predicateFor20MinAgo,
             key: "date",
             ascending: false,
-            fetchLimit: 3 /// We only need 1-3 values, depending on whether the user wants to show delta or not
+            fetchLimit: 4 /// We only need 1-3 values, depending on whether the user wants to show delta or not, plus a held one
         )
 
         return try await context.perform {
@@ -125,7 +137,12 @@ final class BaseContactImageManager: NSObject, ContactImageManager, Injectable {
                 throw CoreDataError.fetchError(function: #function, file: #file)
             }
 
-            return glucoseResults.map(\.objectID)
+            // A new reading waits for its smoothing pass (see GlucoseSmoothingGate), so the
+            // contact image keeps the previous reading until the smoothed one is in.
+            return glucoseResults
+                .drop(while: { GlucoseSmoothingGate.shared.isHeld($0.date) })
+                .prefix(3)
+                .map(\.objectID)
         }
     }
 
