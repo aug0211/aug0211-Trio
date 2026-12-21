@@ -694,6 +694,7 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
             version: Bundle.main.releaseVersionNumber ?? "Unknown",
             recommendedBolus: recommendedBolus,
             dosingMode: settingsManager.settings.dosingMode.rawValue,
+            smoothGlucose: settingsManager.settings.smoothGlucose,
             iobForecast: iob.flatMap { $0.count > 1 ? NightscoutIOBForecast($0) : nil }
         )
 

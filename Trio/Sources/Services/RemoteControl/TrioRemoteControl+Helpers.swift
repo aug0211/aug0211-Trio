@@ -7,7 +7,8 @@ extension TrioRemoteControl {
         payload: CommandPayload? = nil,
         ack: RemoteCommandAck? = nil,
         logMessage: String? = nil,
-        calibration: RemoteCalibrationStatus? = nil
+        calibration: RemoteCalibrationStatus? = nil,
+        smoothing: Bool? = nil
     ) async {
         var note = errorMessage
         if let payload = payload {
@@ -20,7 +21,8 @@ extension TrioRemoteControl {
                 message: errorMessage,
                 ack: ack,
                 commandId: payload.commandId,
-                calibration: calibration
+                calibration: calibration,
+                smoothing: smoothing
             )
         }
         warning(.remote, logMessage ?? note)
@@ -32,7 +34,8 @@ extension TrioRemoteControl {
         payload: CommandPayload,
         customNotificationMessage: String? = nil,
         ack: RemoteCommandAck? = nil,
-        calibration: RemoteCalibrationStatus? = nil
+        calibration: RemoteCalibrationStatus? = nil,
+        smoothing: Bool? = nil
     ) async {
         info(.remote, message)
 
@@ -43,7 +46,8 @@ extension TrioRemoteControl {
             message: customNotificationMessage ?? "Command successful",
             ack: ack,
             commandId: payload.commandId,
-            calibration: calibration
+            calibration: calibration,
+            smoothing: smoothing
         )
     }
 }

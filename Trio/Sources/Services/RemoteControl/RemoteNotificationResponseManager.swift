@@ -67,6 +67,8 @@ class RemoteNotificationResponseManager {
         let result: String?
         /// Only on replies to a `calibrate` command; left out of the JSON otherwise.
         var calibration: RemoteCalibrationStatus? = nil
+        /// Only on replies to a `set_smoothing` command: Smooth Glucose Value after the command.
+        var smoothing: Bool? = nil
 
         enum CodingKeys: String, CodingKey {
             case aps
@@ -77,6 +79,7 @@ class RemoteNotificationResponseManager {
             case mealId = "meal_id"
             case result
             case calibration
+            case smoothing
         }
     }
 
@@ -108,7 +111,8 @@ class RemoteNotificationResponseManager {
         message: String,
         ack: RemoteCommandAck? = nil,
         commandId: String? = nil,
-        calibration: RemoteCalibrationStatus? = nil
+        calibration: RemoteCalibrationStatus? = nil,
+        smoothing: Bool? = nil
     ) async {
         let addresses = returnInfos.filter { !$0.deviceToken.isEmpty }
         guard !addresses.isEmpty else {
@@ -129,7 +133,8 @@ class RemoteNotificationResponseManager {
             commandId: ack?.commandId ?? commandId,
             mealId: ack?.mealId,
             result: ack?.result.rawValue,
-            calibration: calibration
+            calibration: calibration,
+            smoothing: smoothing
         )
 
         for returnInfo in addresses {

@@ -170,6 +170,8 @@ class TrioRemoteControl: Injectable {
             await handleSaveScheduledSwitchesCommand(commandPayload)
         case .calibrate:
             await handleCalibrateCommand(commandPayload)
+        case .setSmoothing:
+            await handleSetSmoothingCommand(commandPayload)
         case .unknown:
             await logError(
                 "Command rejected: unsupported command type.",
@@ -242,7 +244,8 @@ struct HandledRemoteCommands: Codable, Equatable {
             payload.scheduledTime.map { "\($0)" } ?? "-",
             payload.mealId ?? "-",
             payload.calibrationGlucose.map { "\($0)" } ?? "-",
-            payload.measuredAt.map { "\($0)" } ?? "-"
+            payload.measuredAt.map { "\($0)" } ?? "-",
+            payload.enabled.map { "\($0)" } ?? "-"
         ]
         return "content:" + values.joined(separator: "|")
     }

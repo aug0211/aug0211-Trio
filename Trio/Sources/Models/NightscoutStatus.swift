@@ -22,6 +22,8 @@ struct OpenAPSStatus: JSON {
     let recommendedBolus: Decimal?
     /// Raw value, not the localized name: followers parse this.
     let dosingMode: String
+    /// Smooth Glucose Value on or off: with it on, entries' `sgv` and `suggested.bg` are smoothed.
+    var smoothGlucose: Bool? = nil
     /// The IOB projection whose first value is `iob`.
     var iobForecast: NightscoutIOBForecast? = nil
 }
