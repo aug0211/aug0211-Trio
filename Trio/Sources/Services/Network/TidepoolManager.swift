@@ -170,6 +170,12 @@ final class BaseTidepoolManager: TidepoolManager, Injectable {
         insulinUploadControllerDelegate.onContentChange = { [weak self] in
             Task { await self?.uploadInsulin() }
         }
+        // Readings held for their smoothing pass (see GlucoseSmoothingGate) upload once it ends.
+        Foundation.NotificationCenter.default.publisher(for: .glucoseSmoothingDidFinish)
+            .sink { [weak self] _ in
+                Task { await self?.uploadGlucose() }
+            }
+            .store(in: &subscriptions)
 
         // performFetch must run on the viewContext's queue (main).
         Task { @MainActor in

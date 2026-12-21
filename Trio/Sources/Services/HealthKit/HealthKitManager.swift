@@ -47,6 +47,8 @@ public enum AppleHealthConfig {
 }
 
 final class BaseHealthKitManager: HealthKitManager, Injectable {
+    private var smoothingObserver: AnyCancellable?
+
     @Injected() private var glucoseStorage: GlucoseStorage!
     @Injected() private var healthKitStore: HKHealthStore!
     @Injected() private var settingsManager: SettingsManager!
@@ -140,6 +142,11 @@ final class BaseHealthKitManager: HealthKitManager, Injectable {
         insulinUploadControllerDelegate.onContentChange = { [weak self] in
             Task { await self?.uploadInsulin() }
         }
+        // Readings held for their smoothing pass (see GlucoseSmoothingGate) upload once it ends.
+        smoothingObserver = Foundation.NotificationCenter.default.publisher(for: .glucoseSmoothingDidFinish)
+            .sink { [weak self] _ in
+                Task { await self?.uploadGlucose() }
+            }
 
         // performFetch must run on the viewContext's queue (main).
         Task { @MainActor in

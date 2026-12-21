@@ -105,7 +105,14 @@ actor WatchNightscoutUploader {
         request.httpMethod = "POST"
         request.addValue("application/json", forHTTPHeaderField: "Content-Type")
         request.addValue(credentials.secretHash, forHTTPHeaderField: "api-secret")
-        request.httpBody = try JSONCoding.encoder.encode(readings)
+        // The watch never smooths, so its readings say so (`sgvKind`), with `rawSgv` equal to `sgv`.
+        let tagged = readings.map { reading -> BloodGlucose in
+            var reading = reading
+            reading.rawSgv = reading.sgv
+            reading.sgvKind = "raw_watch"
+            return reading
+        }
+        request.httpBody = try JSONCoding.encoder.encode(tagged)
         _ = try await send(request)
     }
 

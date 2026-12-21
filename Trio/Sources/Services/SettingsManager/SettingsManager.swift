@@ -23,6 +23,7 @@ final class BaseSettingsManager: SettingsManager, Injectable {
 
     @SyncAccess var settings: TrioSettings {
         didSet {
+            GlucoseSmoothing.isEnabled = settings.smoothGlucose
             if oldValue != settings {
                 saveSettings()
                 DispatchQueue.main.async {
@@ -60,6 +61,7 @@ final class BaseSettingsManager: SettingsManager, Injectable {
         settings = storage.retrieve(OpenAPS.Trio.settings, as: TrioSettings.self)
             ?? TrioSettings(from: OpenAPS.defaults(for: OpenAPS.Trio.settings))
             ?? TrioSettings()
+        GlucoseSmoothing.isEnabled = settings.smoothGlucose
 
         preferences =
             storage.retrieve(OpenAPS.Settings.preferences, as: Preferences.self)

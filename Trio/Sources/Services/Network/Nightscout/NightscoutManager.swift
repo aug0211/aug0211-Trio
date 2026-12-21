@@ -341,6 +341,13 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
                 }
             }
             .store(in: &subscriptions)
+
+        // Readings held for their smoothing pass (see GlucoseSmoothingGate) upload once it ends.
+        Foundation.NotificationCenter.default.publisher(for: .glucoseSmoothingDidFinish)
+            .sink { [weak self] _ in
+                self?.requestUpload(.glucose)
+            }
+            .store(in: &subscriptions)
     }
 
     func sourceInfo() -> [String: Any]? {

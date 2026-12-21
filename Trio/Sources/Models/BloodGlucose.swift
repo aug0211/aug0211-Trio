@@ -73,6 +73,8 @@ struct BloodGlucose: JSON, Identifiable, Hashable, Codable {
         case activationDate
         case sessionStartDate
         case transmitterID
+        case rawSgv
+        case sgvKind
     }
 
     init(from decoder: Decoder) throws {
@@ -118,6 +120,11 @@ struct BloodGlucose: JSON, Identifiable, Hashable, Codable {
         activationDate = try container.decodeIfPresent(Date.self, forKey: .activationDate)
         sessionStartDate = try container.decodeIfPresent(Date.self, forKey: .sessionStartDate)
         transmitterID = try container.decodeIfPresent(String.self, forKey: .transmitterID)
+        rawSgv = try? container.decodeIfPresent(Int.self, forKey: .rawSgv)
+        if rawSgv == nil, let doubleValue = try? container.decodeIfPresent(Double.self, forKey: .rawSgv) {
+            rawSgv = Int(doubleValue)
+        }
+        sgvKind = try? container.decodeIfPresent(String.self, forKey: .sgvKind)
     }
 
     init(
@@ -135,7 +142,9 @@ struct BloodGlucose: JSON, Identifiable, Hashable, Codable {
         type: String? = nil,
         activationDate: Date? = nil,
         sessionStartDate: Date? = nil,
-        transmitterID: String? = nil
+        transmitterID: String? = nil,
+        rawSgv: Int? = nil,
+        sgvKind: String? = nil
     ) {
         self.id = id
         self.legacyId = legacyId
@@ -152,6 +161,8 @@ struct BloodGlucose: JSON, Identifiable, Hashable, Codable {
         self.activationDate = activationDate
         self.sessionStartDate = sessionStartDate
         self.transmitterID = transmitterID
+        self.rawSgv = rawSgv
+        self.sgvKind = sgvKind
     }
 
     let legacyId: String?
@@ -169,6 +180,11 @@ struct BloodGlucose: JSON, Identifiable, Hashable, Codable {
     var activationDate: Date? = nil
     var sessionStartDate: Date? = nil
     var transmitterID: String? = nil
+    /// Nightscout sgv entries Trio uploads: the CGM's raw value, while `sgv` is the primary one
+    /// (smoothed when smoothing is on). Nil everywhere else, so it is not encoded into oref's input.
+    var rawSgv: Int? = nil
+    /// Nightscout sgv entries Trio uploads: which value `sgv` is (`GlucoseValueKind`).
+    var sgvKind: String? = nil
     var isStateValid: Bool { sgv ?? 0 >= 39 && noise ?? 1 != 4 }
 
     // TODO: remove this custom Equatable/Hashable. Keying identity on `dateString` is a footgun:

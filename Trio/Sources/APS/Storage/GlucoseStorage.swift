@@ -496,6 +496,16 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
         }
     }
 
+    /// The rounding `algorithmGlucoseValue` callers use: whole mg/dL, halves away from zero.
+    static let algorithmRoundingBehavior = NSDecimalNumberHandler(
+        roundingMode: .plain,
+        scale: 0,
+        raiseOnExactness: false,
+        raiseOnOverflow: false,
+        raiseOnUnderflow: false,
+        raiseOnDivideByZero: false
+    )
+
     /// The glucose value the algorithm consumes for a stored reading: the smoothed value when
     /// smoothing is on and a valid non-zero smoothed CGM value exists, otherwise the raw value
     /// (finger pricks/manual entries always use the raw value — cf.
@@ -566,38 +576,49 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
             ascending: false
         )
 
+        let smoothing = settingsManager.settings.smoothGlucose
+
         return try await context.perform {
             guard let fetchedResults = results as? [GlucoseStored] else {
                 throw CoreDataError.fetchError(function: #function, file: #file)
             }
 
-            return fetchedResults.map { result in
-                let dateString = result.date ?? Date()
-                let dateMilliseconds = Decimal(dateString.timeIntervalSince1970 * 1000).rounded()
-                if result.isManual {
-                    return BloodGlucose(
-                        id: result.id?.uuidString ?? UUID().uuidString,
-                        mbg: Int(result.glucose),
-                        date: dateMilliseconds,
-                        dateString: dateString,
-                        type: "mbg"
-                    )
-                } else {
-                    return BloodGlucose(
-                        id: result.id?.uuidString ?? UUID().uuidString,
-                        sgv: Int(result.glucose),
-                        direction: BloodGlucose.Direction(from: result.direction ?? ""),
-                        date: dateMilliseconds,
-                        dateString: dateString,
-                        unfiltered: Decimal(result.glucose),
-                        filtered: Decimal(result.glucose),
-                        noise: nil,
-                        glucose: Int(result.glucose),
-                        type: "sgv"
-                    )
-                }
-            }
+            return fetchedResults
+                .filter { $0.isManual || !GlucoseSmoothingGate.shared.isHeld($0.date) }
+                .map { Self.nightscoutEntry(for: $0, smoothing: smoothing) }
         }
+    }
+
+    /// A stored reading as a Nightscout entry. Finger sticks are mbg entries. CGM readings carry the
+    /// primary value (smoothed when smoothing is on) in `sgv`, `glucose` and `filtered`, the CGM's raw
+    /// value in `rawSgv` and `unfiltered`, and `sgvKind` saying which `sgv` is.
+    static func nightscoutEntry(for result: GlucoseStored, smoothing: Bool) -> BloodGlucose {
+        let dateString = result.date ?? Date()
+        let dateMilliseconds = Decimal(dateString.timeIntervalSince1970 * 1000).rounded()
+        if result.isManual {
+            return BloodGlucose(
+                id: result.id?.uuidString ?? UUID().uuidString,
+                mbg: Int(result.glucose),
+                date: dateMilliseconds,
+                dateString: dateString,
+                type: "mbg"
+            )
+        }
+        let primary = Int(result.primaryGlucose(smoothing: smoothing))
+        return BloodGlucose(
+            id: result.id?.uuidString ?? UUID().uuidString,
+            sgv: primary,
+            direction: BloodGlucose.Direction(from: result.direction ?? ""),
+            date: dateMilliseconds,
+            dateString: dateString,
+            unfiltered: Decimal(result.glucose),
+            filtered: Decimal(primary),
+            noise: nil,
+            glucose: primary,
+            type: "sgv",
+            rawSgv: Int(result.glucose),
+            sgvKind: result.primaryGlucoseKind(smoothing: smoothing).rawValue
+        )
     }
 
     func getCGMStateNotYetUploadedToNightscout() async -> [NightscoutTreatment] {
@@ -624,24 +645,30 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
             ascending: false
         )
 
+        let smoothing = settingsManager.settings.smoothGlucose
+
         return try await context.perform {
             guard let fetchedResults = results as? [GlucoseStored] else {
                 throw CoreDataError.fetchError(function: #function, file: #file)
             }
 
-            return fetchedResults.map { result in
-                BloodGlucose(
-                    id: result.id?.uuidString ?? UUID().uuidString,
-                    sgv: Int(result.glucose),
-                    direction: BloodGlucose.Direction(from: result.direction ?? ""),
-                    date: Decimal(result.date?.timeIntervalSince1970 ?? Date().timeIntervalSince1970) * 1000,
-                    dateString: result.date ?? Date(),
-                    unfiltered: Decimal(result.glucose),
-                    filtered: Decimal(result.glucose),
-                    noise: nil,
-                    glucose: Int(result.glucose)
-                )
-            }
+            // The primary value, once smoothing has run (see GlucoseSmoothingGate).
+            return fetchedResults
+                .filter { !GlucoseSmoothingGate.shared.isHeld($0.date) }
+                .map { result in
+                    let primary = Int(result.primaryGlucose(smoothing: smoothing))
+                    return BloodGlucose(
+                        id: result.id?.uuidString ?? UUID().uuidString,
+                        sgv: primary,
+                        direction: BloodGlucose.Direction(from: result.direction ?? ""),
+                        date: Decimal(result.date?.timeIntervalSince1970 ?? Date().timeIntervalSince1970) * 1000,
+                        dateString: result.date ?? Date(),
+                        unfiltered: Decimal(result.glucose),
+                        filtered: Decimal(primary),
+                        noise: nil,
+                        glucose: primary
+                    )
+                }
         }
     }
 
@@ -694,25 +721,31 @@ final class BaseGlucoseStorage: GlucoseStorage, Injectable {
             ascending: false
         )
 
+        let smoothing = settingsManager.settings.smoothGlucose
+
         return try await context.perform {
             guard let fetchedResults = results as? [GlucoseStored] else {
                 throw CoreDataError.fetchError(function: #function, file: #file)
             }
 
-            return fetchedResults.map { result in
-                BloodGlucose(
-                    id: result.id?.uuidString ?? UUID().uuidString,
-                    sgv: Int(result.glucose),
-                    direction: BloodGlucose.Direction(from: result.direction ?? ""),
-                    date: Decimal(result.date?.timeIntervalSince1970 ?? Date().timeIntervalSince1970) * 1000,
-                    dateString: result.date ?? Date(),
-                    unfiltered: Decimal(result.glucose),
-                    filtered: Decimal(result.glucose),
-                    noise: nil,
-                    glucose: Int(result.glucose)
-                )
-            }
-            .map { $0.convertStoredGlucoseSample(isManualGlucose: false) }
+            // The primary value, once smoothing has run (see GlucoseSmoothingGate).
+            return fetchedResults
+                .filter { !GlucoseSmoothingGate.shared.isHeld($0.date) }
+                .map { result in
+                    let primary = Int(result.primaryGlucose(smoothing: smoothing))
+                    return BloodGlucose(
+                        id: result.id?.uuidString ?? UUID().uuidString,
+                        sgv: primary,
+                        direction: BloodGlucose.Direction(from: result.direction ?? ""),
+                        date: Decimal(result.date?.timeIntervalSince1970 ?? Date().timeIntervalSince1970) * 1000,
+                        dateString: result.date ?? Date(),
+                        unfiltered: Decimal(result.glucose),
+                        filtered: Decimal(primary),
+                        noise: nil,
+                        glucose: primary
+                    )
+                }
+                .map { $0.convertStoredGlucoseSample(isManualGlucose: false) }
         }
     }
 

@@ -331,6 +331,14 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
             return
         }
 
+        // While smoothing is on, the uploads of these readings wait for the smoothing pass below,
+        // so each is uploaded once, with the smoothed value the loop doses from. Released on
+        // every way out of this function.
+        let smoothingIsOn = settingsManager.settings.smoothGlucose
+        let heldReadingDates = smoothingIsOn ? newGlucose.map(\.dateString) : []
+        GlucoseSmoothingGate.shared.hold(heldReadingDates)
+        defer { GlucoseSmoothingGate.shared.release(heldReadingDates) }
+
         let backfillGlucose = newGlucose.filter { $0.dateString <= syncDate }
         if backfillGlucose.isNotEmpty {
             debug(.cgm, "Backfilling \(backfillGlucose.count) glucose readings")
@@ -351,6 +359,12 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
         }
 
         guard filtered.isNotEmpty else {
+            // Backfilled readings get their smoothed values before they upload, too.
+            if smoothingIsOn, backfillGlucose.isNotEmpty {
+                let smoothingContext = CoreDataStack.shared.newTaskContext()
+                smoothingContext.name = "smoothingGlucose"
+                await applyGlucoseSmoothing(context: smoothingContext)
+            }
             endBackgroundTaskSafely(&backgroundTaskID, taskName: "Glucose Store and Heartbeat Decision")
             return
         }
@@ -358,7 +372,7 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
 
         try await glucoseStorage.storeGlucose(filtered)
 
-        if settingsManager.settings.smoothGlucose {
+        if smoothingIsOn {
             let smoothingContext = CoreDataStack.shared.newTaskContext()
             smoothingContext.name = "smoothingGlucose"
             await applyGlucoseSmoothing(context: smoothingContext)
