@@ -1003,7 +1003,10 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
     }
 
     private func readingsNightscoutLacks(_ glucose: [BloodGlucose], nightscout: NightscoutAPI) async throws -> [BloodGlucose] {
+        // The watch holds its readings 2 minutes before uploading them, so a reading this fresh
+        // cannot be in Nightscout from the watch yet: skip the round trip that checks.
         guard settingsManager.settings.uploadWatchReadingsToNightscout,
+              !Self.tooFreshForWatchUpload(glucose),
               let oldest = glucose.map(\.dateString).min()
         else { return glucose }
         let existing = try await nightscout.fetchLastGlucose(sinceDate: oldest.addingTimeInterval(-Self.sameReading))
@@ -1013,6 +1016,14 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
     }
 
     static let sameReading: TimeInterval = 150
+
+    /// Well inside the watch's 2-minute hold, leaving room for the two clocks to differ.
+    static let watchUploadCannotHaveHappenedWithin: TimeInterval = 60
+
+    /// Whether every reading is too recent for the watch to have uploaded it.
+    static func tooFreshForWatchUpload(_ glucose: [BloodGlucose], now: Date = Date()) -> Bool {
+        glucose.allSatisfy { now.timeIntervalSince($0.dateString) < watchUploadCannotHaveHappenedWithin }
+    }
 
     static func readings(_ glucose: [BloodGlucose], notIn existing: [Date]) -> [BloodGlucose] {
         glucose.filter { reading in

@@ -24,3 +24,15 @@ import Testing
         timeline.uploaded([old], now: now)
     }
 }
+
+@Suite("Watch-readings check") struct WatchReadingsCheckTests {
+    @Test("Only readings under 60 s old skip the check") func freshness() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        func reading(_ age: TimeInterval) -> BloodGlucose {
+            BloodGlucose(sgv: 100, date: 0, dateString: now.addingTimeInterval(-age))
+        }
+        #expect(BaseNightscoutManager.tooFreshForWatchUpload([reading(4)], now: now))
+        #expect(!BaseNightscoutManager.tooFreshForWatchUpload([reading(4), reading(300)], now: now))
+        #expect(!BaseNightscoutManager.tooFreshForWatchUpload([reading(60)], now: now))
+    }
+}
