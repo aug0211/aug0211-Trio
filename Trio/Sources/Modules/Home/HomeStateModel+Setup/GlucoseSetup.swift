@@ -27,7 +27,8 @@ extension Home.StateModel {
         latestTwoGlucoseValues = Array(shown.suffix(2))
         if shown.count < objects.count {
             // A hold lapses after `maximumHold` without a notification if the pass never ends.
-            DispatchQueue.main.asyncAfter(deadline: .now() + GlucoseSmoothingGate.maximumHold + 1) { [weak self] in
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: UInt64((GlucoseSmoothingGate.maximumHold + 1) * 1_000_000_000))
                 self?.updateGlucoseFromController()
             }
         }

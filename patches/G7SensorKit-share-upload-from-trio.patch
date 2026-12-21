@@ -1,15 +1,24 @@
 diff --git a/G7SensorKit/G7SensorKit/G7CGMManager/G7CGMManager.swift b/G7SensorKit/G7SensorKit/G7CGMManager/G7CGMManager.swift
-index 8e50dfc..9c360e6 100644
+index 8e50dfc..f12b347 100644
 --- a/G7SensorKit/G7SensorKit/G7CGMManager/G7CGMManager.swift
 +++ b/G7SensorKit/G7SensorKit/G7CGMManager/G7CGMManager.swift
-@@ -1228,10 +1228,20 @@ extension G7CGMManager: G7SensorDelegate {
+@@ -82,6 +82,9 @@ public class G7CGMManager: CGMManager {
+ 
+     /// Sends readings to Dexcom Share while an account is signed in.
+     private var shareUploader: G7ShareUploader?
++    /// Dates of recent display-only readings, which `uploadToShare(_:)` keeps off Share as the
++    /// plugin's own upload did.
++    private let lockedShareDisplayOnlyDates = Locked<[Date]>([])
+ 
+     /// The session following `state.nextSensor` through its warm-up, on a central of its own.
+     private let lockedStandby = Locked<(sensor: G7Sensor, listener: G7StandbyListener)?>(nil)
+@@ -1228,9 +1231,33 @@ extension G7CGMManager: G7SensorDelegate {
              }
          }
          shareUploader = uploader
 -        // Recent readings that have not been sent yet.
 -        if let latest = state.latestReading, let latestDate = state.latestReadingTimestamp, let glucose = latest.glucose, latest.hasReliableGlucose, !latest.glucoseIsDisplayOnly {
 -            uploader.enqueue([G7ShareReading(date: latestDate, glucose: Int(glucose), trend: latest.trendType)])
--        }
 +    }
 +
 +    /// Whether readings passed to `uploadToShare(_:)` are uploaded: signed in to Share, and
@@ -22,21 +31,51 @@ index 8e50dfc..9c360e6 100644
 +    /// passes the value it treats as each reading. Readings at or before the last one uploaded
 +    /// are ignored, so each goes up once. Call on `delegateQueue`.
 +    public func uploadToShare(_ readings: [G7ShareReading]) {
-+        guard isUploadingToShare, !readings.isEmpty else { return }
-+        shareUploader?.enqueue(readings)
++        guard isUploadingToShare else { return }
++        let displayOnly = Set(lockedShareDisplayOnlyDates.value)
++        let uploadable = readings.filter { !displayOnly.contains($0.date) }
++        guard !uploadable.isEmpty else { return }
++        shareUploader?.enqueue(uploadable)
++    }
++
++    /// Keeps the last day of display-only reading dates.
++    private func rememberShareDisplayOnly(_ dates: [Date]) {
++        guard !dates.isEmpty else { return }
++        lockedShareDisplayOnlyDates.mutate { remembered in
++            remembered.append(contentsOf: dates)
++            if remembered.count > 288 {
++                remembered.removeFirst(remembered.count - 288)
++            }
+         }
      }
  
-     // MARK: - Calibration
-@@ -1551,10 +1561,8 @@ extension G7CGMManager: G7SensorDelegate {
+@@ -1551,9 +1578,10 @@ extension G7CGMManager: G7SensorDelegate {
          let unit = LoopUnit.milligramsPerDeciliter
          let quantity = LoopQuantity(unit: unit, doubleValue: Double(min(max(glucose, GlucoseLimits.minimum), GlucoseLimits.maximum)))
  
 -        // While eavesdropping the Dexcom app uploads the readings itself.
 -        if !message.glucoseIsDisplayOnly, state.sessionMode == .direct {
 -            shareUploader?.enqueue([G7ShareReading(date: latestReadingTimestamp, glucose: Int(glucose), trend: message.trendType)])
--        }
 +        // Readings go to Dexcom Share through `uploadToShare(_:)`, from the host app, which
 +        // sends the value it treats as the reading (smoothed, when it smooths).
++        if message.glucoseIsDisplayOnly {
++            rememberShareDisplayOnly([latestReadingTimestamp])
+         }
  
          updateDelegate(with: .newData([
-             NewGlucoseSample(
+@@ -1634,12 +1662,10 @@ extension G7CGMManager: G7SensorDelegate {
+             )
+         }
+ 
+-        if state.sessionMode == .direct {
+-            shareUploader?.enqueue(backfill.compactMap { entry in
+-            guard let glucose = entry.glucose, entry.hasReliableGlucose, !entry.glucoseIsDisplayOnly else { return nil }
+-            return G7ShareReading(date: activationDate.addingTimeInterval(TimeInterval(entry.timestamp)), glucose: Int(glucose), trend: entry.trendType)
++        // Backfilled readings go to Dexcom Share through `uploadToShare(_:)` too.
++        rememberShareDisplayOnly(backfill.filter(\.glucoseIsDisplayOnly).map {
++            activationDate.addingTimeInterval(TimeInterval($0.timestamp))
+         })
+-        }
+ 
+         updateDelegate(with: .newData(samples))
+     }

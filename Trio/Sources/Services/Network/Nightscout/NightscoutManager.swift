@@ -371,6 +371,19 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
         return maybeNightscout?.url
     }
 
+    /// A Nightscout entry as the CGM reading to store. Trio's own entries carry the smoothed value
+    /// in `sgv` while smoothing is on and the CGM's value in `rawSgv`: the CGM's value is the
+    /// reading, and Trio smooths it again itself, so a smoothed value is never stored as raw.
+    static func storableReading(_ entry: BloodGlucose) -> BloodGlucose {
+        guard let raw = entry.rawSgv, entry.sgv != nil, entry.mbg == nil else { return entry }
+        var reading = entry
+        reading.sgv = raw
+        reading.glucose = raw
+        reading.rawSgv = nil
+        reading.sgvKind = nil
+        return reading
+    }
+
     func fetchGlucose(since date: Date) async -> [BloodGlucose] {
         let useLocal = settingsManager.settings.useLocalGlucoseSource
         ping = nil
@@ -392,7 +405,7 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
         let startDate = Date()
 
         do {
-            let glucose = try await nightscout.fetchLastGlucose(sinceDate: date)
+            let glucose = try await nightscout.fetchLastGlucose(sinceDate: date).map(Self.storableReading)
             if glucose.isNotEmpty {
                 ping = Date().timeIntervalSince(startDate)
             }

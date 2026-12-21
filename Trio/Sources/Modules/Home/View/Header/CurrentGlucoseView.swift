@@ -197,7 +197,7 @@ struct CurrentGlucoseView: View {
         guard let glucoseValue = glucose.last?.primaryGlucose, let date = glucose.last?.date, isReadingFresh else {
             return String(localized: "Glucose unavailable", comment: "Accessibility: no fresh glucose")
         }
-        let valueString = glucoseValue == 400
+        let valueString = isAtSensorMaximum
             ? String(localized: "high", comment: "Accessibility: glucose is at the top of the scale")
             : Decimal(glucoseValue).formatted(for: units)
         var parts = [String(localized: "Glucose", comment: "Accessibility: glucose label") + " \(valueString) \(units.rawValue)"]
@@ -215,11 +215,17 @@ struct CurrentGlucoseView: View {
         return parts.joined(separator: ", ")
     }
 
+    /// The CGM read its top limit: shown as HIGH, whatever the smoothed value, since the sensor's
+    /// own reading says glucose is above what it can measure.
+    private var isAtSensorMaximum: Bool {
+        (glucose.last?.glucose ?? 0) >= 400
+    }
+
     @ViewBuilder private func bobbleContent() -> some View {
         HStack {
             if let glucoseValue = glucose.last?.primaryGlucose, isReadingFresh {
                 let displayGlucose = Decimal(glucoseValue).formatted(for: units)
-                Text(glucoseValue == 400 ? "HIGH" : displayGlucose)
+                Text(isAtSensorMaximum ? "HIGH" : displayGlucose)
                     .font(.system(size: 40, weight: .bold, design: .rounded))
                     .foregroundStyle(glucoseColor(for: glucoseValue))
             } else {

@@ -44,7 +44,7 @@ index 956d3b6..1e57037 100644
  				3D85A309CDAA70C948DB7D06 /* HKUnit.swift in Sources */,
  				25B13BDAFD609EC61E01ED42 /* LocalizedString.swift in Sources */,
 diff --git a/G6SensorKit/G6SensorKit/G6CGMManager.swift b/G6SensorKit/G6SensorKit/G6CGMManager.swift
-index b74401e..fa50e68 100644
+index b74401e..1a3b2ea 100644
 --- a/G6SensorKit/G6SensorKit/G6CGMManager.swift
 +++ b/G6SensorKit/G6SensorKit/G6CGMManager.swift
 @@ -125,6 +125,10 @@ public final class G6CGMManager: CGMManager {
@@ -109,7 +109,7 @@ index b74401e..fa50e68 100644
      private func deliver(_ samples: [NewGlucoseSample]) {
          delegate.notify { delegate in
              delegate?.cgmManager(self, hasNew: .newData(samples))
-@@ -1167,6 +1180,172 @@ extension G6CGMManager: TransmitterSessionDelegate {
+@@ -1167,6 +1180,176 @@ extension G6CGMManager: TransmitterSessionDelegate {
  }
  
  
@@ -273,8 +273,12 @@ index b74401e..fa50e68 100644
 +    /// app passes the value it treats as each reading. Readings at or before the last one
 +    /// uploaded are ignored, so each goes up once.
 +    public func uploadToShare(_ readings: [G6ShareReading]) {
-+        guard !readings.isEmpty else { return }
-+        lockedShareUploader.value?.enqueue(readings)
++        guard let uploader = lockedShareUploader.value else { return }
++        // Display-only readings stay off Share, as the transmitter's own upload kept them.
++        let displayOnly = Set(state.recentReadings.filter(\.isDisplayOnly).map(\.date))
++        let uploadable = readings.filter { !displayOnly.contains($0.date) }
++        guard !uploadable.isEmpty else { return }
++        uploader.enqueue(uploadable)
 +    }
 +}
 +

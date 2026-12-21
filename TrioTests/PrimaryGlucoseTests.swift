@@ -92,6 +92,25 @@ import Testing
         #expect(decoded.sgvKind == "smoothed")
     }
 
+    @Test("Readings fetched from Nightscout are stored with the CGM's raw value") func storableReading() {
+        let date = Date(timeIntervalSince1970: 1_800_000_000)
+        let smoothed = BloodGlucose(
+            sgv: 98, date: 1_800_000_000_000, dateString: date, glucose: 98, rawSgv: 111, sgvKind: "smoothed"
+        )
+        let stored = BaseNightscoutManager.storableReading(smoothed)
+        #expect(stored.sgv == 111)
+        #expect(stored.glucose == 111)
+        #expect(stored.rawSgv == nil)
+        #expect(stored.sgvKind == nil)
+
+        let plain = BloodGlucose(sgv: 120, date: 1_800_000_000_000, dateString: date, glucose: 120)
+        #expect(BaseNightscoutManager.storableReading(plain).sgv == 120)
+
+        let finger = BloodGlucose(mbg: 107, date: 1_800_000_000_000, dateString: date, glucose: 107, rawSgv: 107)
+        #expect(BaseNightscoutManager.storableReading(finger).mbg == 107)
+        #expect(BaseNightscoutManager.storableReading(finger).glucose == 107)
+    }
+
     @Test("Held readings wait for their smoothing pass, and a hold lapses") func gate() {
         let gate = GlucoseSmoothingGate()
         let date = Date(timeIntervalSince1970: 1_800_000_000)

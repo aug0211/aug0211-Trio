@@ -21,7 +21,11 @@ import LoopKit
 final class DexcomShareUploadRelay {
     /// The plugins keep at most a day of readings waiting.
     private static let oldestReadingAge: TimeInterval = 24 * 60 * 60
+    /// With no watermark for the uploading device (first run, a new sensor, another CGM or Share
+    /// account), only readings this recent are sent, so older ones never go up under its serial.
+    private static let freshStartAge: TimeInterval = 15 * 60
     private static let relayedThroughKey = "DexcomShareUploadRelay.relayedThrough"
+    private static let relayedForKey = "DexcomShareUploadRelay.relayedFor"
 
     private weak var source: PluginSource?
     private let processQueue: DispatchQueue
@@ -31,10 +35,15 @@ final class DexcomShareUploadRelay {
     private var isRelaying = false
     private var relayAgain = false
 
-    /// The newest reading handed to the plugin.
+    /// The newest reading handed to the plugin, and the uploading device it went to.
     private var relayedThrough: Date? {
         get { UserDefaults.standard.object(forKey: Self.relayedThroughKey) as? Date }
         set { UserDefaults.standard.set(newValue, forKey: Self.relayedThroughKey) }
+    }
+
+    private var relayedFor: String? {
+        get { UserDefaults.standard.string(forKey: Self.relayedForKey) }
+        set { UserDefaults.standard.set(newValue, forKey: Self.relayedForKey) }
     }
 
     init(source: PluginSource, processQueue: DispatchQueue, glucoseStorage: GlucoseStorage) {
@@ -54,6 +63,26 @@ final class DexcomShareUploadRelay {
     private enum Uploader {
         case g7(G7CGMManager)
         case g6(G6SensorKit.G6CGMManager)
+
+        /// The Share account and device serial the readings go up under.
+        var identity: String {
+            switch self {
+            case let .g7(manager):
+                let state = manager.state
+                return "g7|\(state.shareUsername ?? "")|\(state.transmitterVersion?.serialNumberString ?? "")"
+            case let .g6(manager):
+                let state = manager.state
+                return "g6|\(state.shareUsername ?? "")|\(state.shareReceiverSerial ?? "")"
+            }
+        }
+
+        /// No reading before this belongs to the current sensor.
+        var sensorStart: Date? {
+            switch self {
+            case let .g7(manager): return manager.state.activatedAt
+            case .g6: return nil
+            }
+        }
     }
 
     /// The plugin that uploads, or nil when none does.
@@ -74,9 +103,15 @@ final class DexcomShareUploadRelay {
                 self.relayAgain = true
                 return
             }
-            guard self.uploader != nil else { return }
+            guard let uploader = self.uploader else { return }
             self.isRelaying = true
-            let after = max(self.relayedThrough ?? .distantPast, Date().addingTimeInterval(-Self.oldestReadingAge))
+            let now = Date()
+            let watermark = self.relayedFor == uploader.identity ? self.relayedThrough : nil
+            let after = max(
+                watermark ?? now.addingTimeInterval(-Self.freshStartAge),
+                now.addingTimeInterval(-Self.oldestReadingAge),
+                uploader.sensorStart ?? .distantPast
+            )
             Task {
                 let readings = await Self.readyReadings(after: after)
                 self.processQueue.async {
@@ -101,6 +136,7 @@ final class DexcomShareUploadRelay {
             manager.uploadToShare(readings.map { G6ShareReading(date: $0.date, glucose: $0.glucose, trend: $0.trend) })
         }
         relayedThrough = last.date
+        relayedFor = uploader.identity
         debug(.cgm, "Dexcom Share: \(readings.count) reading(s) through \(last.date) handed to the CGM's uploader")
     }
 

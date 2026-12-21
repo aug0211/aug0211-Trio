@@ -216,10 +216,17 @@ final class GlucoseAlertCoordinator: Injectable {
         }
         let readings = await fetchRecentReadings()
         guard let latest = readings.first,
-              Date().timeIntervalSince(latest.date) <= Self.readingFreshnessWindow,
-              // waits for its smoothed value; `.glucoseSmoothingDidFinish` evaluates again
-              !GlucoseSmoothingGate.shared.isHeld(latest.date)
+              Date().timeIntervalSince(latest.date) <= Self.readingFreshnessWindow
         else { return }
+        // Waits for its smoothed value: `.glucoseSmoothingDidFinish` evaluates again. A hold that
+        // lapses posts nothing, so evaluate again once it has, in case the pass never ends.
+        guard !GlucoseSmoothingGate.shared.isHeld(latest.date) else {
+            Task { [weak self] in
+                try? await Task.sleep(nanoseconds: UInt64((GlucoseSmoothingGate.maximumHold + 1) * 1_000_000_000))
+                await self?.evaluateGlucoseAlarms()
+            }
+            return
+        }
         let rate = Self.rateMgDLPer5Minutes(
             readings: readings.filter { !$0.isManual }.map { (date: $0.date, glucose: $0.glucose) }
         )
