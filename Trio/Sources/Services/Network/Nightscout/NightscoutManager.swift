@@ -942,7 +942,7 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
     private func performUploadCarbs() async {
         do {
             try await uploadCarbs(carbsStorage.getCarbsNotYetUploadedToNightscout())
-            try await uploadCarbs(carbsStorage.getFPUsNotYetUploadedToNightscout())
+            try await uploadCarbs(carbsStorage.getFPUsNotYetUploadedToNightscout(), carbEquivalents: true)
         } catch {
             warning(.nightscout, "Failed to load pending carbs for upload", error: error)
         }
@@ -1152,7 +1152,9 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
         }
     }
 
-    private func uploadCarbs(_ treatments: [NightscoutTreatment]) async {
+    /// `carbEquivalents`: the treatments are fat-and-protein carb equivalents, uploaded under their
+    /// family's `fpuID` rather than their own `id`.
+    private func uploadCarbs(_ treatments: [NightscoutTreatment], carbEquivalents: Bool = false) async {
         guard !treatments.isEmpty, let site = nightscoutSite, isUploadEnabled else {
             return
         }
@@ -1168,7 +1170,7 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
             await resolveMissingObjectIds(localIds: treatments.compactMap(\.id), site: site)
 
             // If successful, update the isUploadedToNS property of the CarbEntryStored objects
-            await updateCarbsAsUploaded(treatments)
+            await updateCarbsAsUploaded(treatments, carbEquivalents: carbEquivalents)
 
             info(.nightscout, "Uploaded \(treatments.count) carb entries")
         } catch {
@@ -1176,13 +1178,24 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
         }
     }
 
-    private func updateCarbsAsUploaded(_ treatments: [NightscoutTreatment]) async {
+    /// Stored carb entries matching uploaded treatments. A carb equivalent is uploaded under its
+    /// family's `fpuID`, not its own `id`, so matching by `id` never found it and every upload
+    /// resent the last day's equivalents.
+    static func uploadedCarbsPredicate(ids treatmentIds: [String?], carbEquivalents: Bool) -> NSPredicate {
+        let ids = treatmentIds.compactMap { $0.flatMap(UUID.init(uuidString:)) } as NSArray
+        guard carbEquivalents else { return NSPredicate(format: "id IN %@", ids) }
+        return NSPredicate(format: "isFPU == YES AND fpuID IN %@", ids)
+    }
+
+    private func updateCarbsAsUploaded(_ treatments: [NightscoutTreatment], carbEquivalents: Bool) async {
         let context = CoreDataStack.shared.newTaskContext()
         context.name = "updateCarbsAsUploaded"
         await context.perform {
-            let ids = treatments.map(\.id) as NSArray
             let fetchRequest: NSFetchRequest<CarbEntryStored> = CarbEntryStored.fetchRequest()
-            fetchRequest.predicate = NSPredicate(format: "id IN %@", ids)
+            fetchRequest.predicate = BaseNightscoutManager.uploadedCarbsPredicate(
+                ids: treatments.map(\.id),
+                carbEquivalents: carbEquivalents
+            )
 
             do {
                 let results = try context.fetch(fetchRequest)
