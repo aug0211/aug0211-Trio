@@ -813,18 +813,24 @@ extension BaseTidepoolManager {
         }
     }
 
+    /// Marks the uploaded readings, found by id and, as a fallback, by their exact date: marking by
+    /// id alone left every reading unmarked in the field, so each upload resent the whole last day.
     private func updateGlucoseAsUploaded(_ glucose: [StoredGlucoseSample]) async {
+        guard !glucose.isEmpty else { return }
         let context = CoreDataStack.shared.newTaskContext()
         context.name = "updateGlucoseAsUploaded"
         await context.perform {
-            let ids = glucose.map(\.syncIdentifier) as NSArray
+            let predicate = BaseTidepoolManager.uploadedGlucosePredicate(for: glucose)
             let fetchRequest: NSFetchRequest<GlucoseStored> = GlucoseStored.fetchRequest()
-            fetchRequest.predicate = NSPredicate(format: "id IN %@", ids)
+            fetchRequest.predicate = predicate
 
             do {
                 let results = try context.fetch(fetchRequest)
                 for result in results {
                     result.isUploadedToTidepool = true
+                }
+                if results.count < glucose.count {
+                    warning(.tidepool, "Marked \(results.count) of \(glucose.count) uploaded glucose values as uploaded to Tidepool")
                 }
 
                 guard context.hasChanges else { return }
@@ -833,6 +839,22 @@ extension BaseTidepoolManager {
                 warning(.storage, "Failed to mark glucose as uploaded to Tidepool", error: error)
             }
         }
+    }
+}
+
+extension BaseTidepoolManager {
+    /// Stored readings matching uploaded samples: by id (the sample's sync identifier, a UUID
+    /// string) or by the exact reading date, still waiting for Tidepool.
+    static func uploadedGlucosePredicate(for glucose: [StoredGlucoseSample]) -> NSPredicate {
+        let ids = glucose.compactMap { $0.syncIdentifier.flatMap(UUID.init(uuidString:)) }
+        let dates = glucose.map(\.startDate)
+        return NSCompoundPredicate(andPredicateWithSubpredicates: [
+            NSPredicate(format: "isUploadedToTidepool == NO"),
+            NSCompoundPredicate(orPredicateWithSubpredicates: [
+                NSPredicate(format: "id IN %@", ids as NSArray),
+                NSPredicate(format: "date IN %@", dates as NSArray)
+            ])
+        ])
     }
 }
 
