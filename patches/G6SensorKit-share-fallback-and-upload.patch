@@ -1543,6 +1543,91 @@ index 3cf1256..58d9958 100644
      /// The one write of a passive session: after a glucose frame, so the
      /// other client has had its reading and the link is the encrypted one
      /// its bonded login set up. The reply also reaches the other client,
+diff --git a/G6SensorKit/Sources/G6SensorCore/Transport/PeripheralManager+G5.swift b/G6SensorKit/Sources/G6SensorCore/Transport/PeripheralManager+G5.swift
+index e23c98c..5d456f5 100644
+--- a/G6SensorKit/Sources/G6SensorCore/Transport/PeripheralManager+G5.swift
++++ b/G6SensorKit/Sources/G6SensorCore/Transport/PeripheralManager+G5.swift
+@@ -139,36 +139,59 @@ extension PeripheralManager {
+ 
+         var capturedResponse: R?
+         var rejected: [String] = []
+-
+-        try runCommand(timeout: timeout) {
+-            if case .withResponse = type {
+-                addCondition(.write(characteristic: characteristic))
++        var unparsed: [String] = []
++
++        // What the transmitter sent instead of the reply we wanted, for the log: a reply that
++        // answers another token or ID, a different message, or nothing at all.
++        func logUnusedReplies() {
++            if rejected.isEmpty, unparsed.isEmpty {
++                log.error("No value at all arrived on %{public}@ while waiting for %{public}@",
++                          String(describing: characteristicUUID), String(describing: R.self))
++                return
+             }
++            if !rejected.isEmpty {
++                log.error("Discarded %{public}@ non-matching response(s): %{public}@",
++                          String(rejected.count), rejected.joined(separator: ", "))
++            }
++            if !unparsed.isEmpty {
++                log.error("Discarded %{public}@ value(s) that are not %{public}@: %{public}@",
++                          String(unparsed.count), String(describing: R.self), unparsed.joined(separator: ", "))
++            }
++        }
+ 
+-            addCondition(.valueUpdate(characteristic: characteristic, matching: { data in
+-                guard let value = data else { return false }
+-
+-                guard let response = R(data: value) else {
+-                    return false
++        do {
++            try runCommand(timeout: timeout) {
++                if case .withResponse = type {
++                    addCondition(.write(characteristic: characteristic))
+                 }
+ 
+-                guard matching(response) else {
+-                    rejected.append(value.hexadecimalString)
+-                    return false
+-                }
++                addCondition(.valueUpdate(characteristic: characteristic, matching: { data in
++                    guard let value = data else { return false }
+ 
+-                capturedResponse = response
+-                return true
+-            }))
++                    guard let response = R(data: value) else {
++                        unparsed.append(value.hexadecimalString)
++                        return false
++                    }
+ 
+-            peripheral.writeValue(message.data, for: characteristic, type: type)
++                    guard matching(response) else {
++                        rejected.append(value.hexadecimalString)
++                        return false
++                    }
++
++                    capturedResponse = response
++                    return true
++                }))
++
++                peripheral.writeValue(message.data, for: characteristic, type: type)
++            }
++        } catch {
++            // A timeout throws from here, before the check below could log anything.
++            logUnusedReplies()
++            throw error
+         }
+ 
+         guard let response = capturedResponse else {
+-            if !rejected.isEmpty {
+-                log.error("Discarded %{public}@ non-matching response(s): %{public}@",
+-                          String(rejected.count), rejected.joined(separator: ", "))
+-            }
++            logUnusedReplies()
+             throw PeripheralManagerError.timeout
+         }
+ 
 diff --git a/G6SensorKit/Sources/G6SensorCore/Transport/TransmitterConnection.swift b/G6SensorKit/Sources/G6SensorCore/Transport/TransmitterConnection.swift
 index ef56657..b9b29f1 100644
 --- a/G6SensorKit/Sources/G6SensorCore/Transport/TransmitterConnection.swift
