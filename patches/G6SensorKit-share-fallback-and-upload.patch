@@ -986,7 +986,7 @@ index 0000000..85ac4fa
 +    }
 +}
 diff --git a/G6SensorKit/G6SensorKitUI/G6UICoordinator.swift b/G6SensorKit/G6SensorKitUI/G6UICoordinator.swift
-index b91e6ae..e5dcc3d 100644
+index b91e6ae..386c109 100644
 --- a/G6SensorKit/G6SensorKitUI/G6UICoordinator.swift
 +++ b/G6SensorKit/G6SensorKitUI/G6UICoordinator.swift
 @@ -32,6 +32,7 @@ enum G6UIScreen {
@@ -997,7 +997,19 @@ index b91e6ae..e5dcc3d 100644
  
      /// Persisted resume marker for onboarding screens.
      var setupStep: G6SetupStep? {
-@@ -444,6 +445,7 @@ public class G6UICoordinator: UINavigationController, CGMManagerOnboarding, Comp
+@@ -404,6 +405,11 @@ public class G6UICoordinator: UINavigationController, CGMManagerOnboarding, Comp
+                     didSubmit: { [weak self] code in
+                         self?.startSensor(code: code)
+                         self?.stepFinished()
++                    },
++                    didChooseRunningSensor: { [weak self] in
++                        // Nothing is queued: the transmitter keeps the session it is running.
++                        self?.cgmManager?.logSetupEvent("Pairing with a running session; no session start queued")
++                        self?.stepFinished()
+                     }
+                 ),
+                 title: LocalizedString("Sensor Code", comment: "Navigation title for sensor code entry")
+@@ -444,6 +450,7 @@ public class G6UICoordinator: UINavigationController, CGMManagerOnboarding, Comp
                          toTransmitterDetails: { [weak self] in self?.navigateTo(.transmitterDetails) },
                          toBatteryDetails: { [weak self] in self?.navigateTo(.batteryDetails) },
                          toSensorLifeSettings: { [weak self] in self?.navigateTo(.sensorLifeSettings) },
@@ -1005,7 +1017,7 @@ index b91e6ae..e5dcc3d 100644
                          toPlacementGuide: { [weak self] in self?.navigateTo(.placementGuide) },
                          didRequestDeletion: { [weak self] in self?.deleteCGM() },
                          didFinish: { [weak self] in
-@@ -484,6 +486,15 @@ public class G6UICoordinator: UINavigationController, CGMManagerOnboarding, Comp
+@@ -484,6 +491,15 @@ public class G6UICoordinator: UINavigationController, CGMManagerOnboarding, Comp
                  rootView: G6SensorLifeSettingsView(cgmManager: cgmManager),
                  title: LocalizedString("Session Length", comment: "Navigation title for sensor life settings")
              )
@@ -1316,6 +1328,46 @@ index 9f530d6..ebefedb 100644
 +        }
 +    }
 +}
+diff --git a/G6SensorKit/G6SensorKitUI/Views/G6OnboardingViews.swift b/G6SensorKit/G6SensorKitUI/Views/G6OnboardingViews.swift
+index e8c9da8..b07d81e 100644
+--- a/G6SensorKit/G6SensorKitUI/Views/G6OnboardingViews.swift
++++ b/G6SensorKit/G6SensorKitUI/Views/G6OnboardingViews.swift
+@@ -588,6 +588,11 @@ struct G6TransmitterIDEntryView: View {
+ struct G6SensorCodeEntryView: View {
+     /// Passes nil when the user chooses to start without a code.
+     let didSubmit: (String?) -> Void
++    /// The sensor's session is already running, started by another app: go on to pairing
++    /// without sending the transmitter a session start.
++    let didChooseRunningSensor: () -> Void
++
++    @State private var confirmingRunningSensor = false
+ 
+     @State private var sensorCode: String = ""
+     @State private var validationMessage: String?
+@@ -693,6 +698,23 @@ struct G6SensorCodeEntryView: View {
+                 } message: {
+                     Text(LocalizedString("Without the code, the sensor cannot use its factory calibration. The transmitter then asks for two fingerstick values after warmup, and for one value each day after that. The code is on the applicator label.", comment: "Confirmation message explaining a code-less session"))
+                 }
++
++                Button(LocalizedString("Sensor Is Already Running", comment: "Button to pair with a session another app started")) {
++                    confirmingRunningSensor = true
++                }
++                .padding(.bottom)
++                .confirmationDialog(
++                    LocalizedString("Pair with the running session?", comment: "Confirmation title for adopting a running session"),
++                    isPresented: $confirmingRunningSensor,
++                    titleVisibility: .visible
++                ) {
++                    Button(LocalizedString("Pair Without Starting", comment: "Confirm adopting a running session")) {
++                        didChooseRunningSensor()
++                    }
++                    Button(LocalizedString("Cancel", comment: "Cancel adopting a running session"), role: .cancel) {}
++                } message: {
++                    Text(LocalizedString("Use this when another app started this sensor and its session is running. This app pairs with the transmitter and reads that session. It does not send a start, so the session and its calibration setup stay as they are. If no session is running, there are no readings until you start one in the settings.", comment: "Confirmation message explaining adopting a running session"))
++                }
+             }
+         }
+         .sheet(isPresented: $showScanner) { scannerSheet }
 diff --git a/G6SensorKit/G6SensorKitUI/Views/G6SettingsView.swift b/G6SensorKit/G6SensorKitUI/Views/G6SettingsView.swift
 index 70c885a..144fcf3 100644
 --- a/G6SensorKit/G6SensorKitUI/Views/G6SettingsView.swift
