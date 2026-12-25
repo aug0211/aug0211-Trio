@@ -44,7 +44,7 @@ index 956d3b6..1e57037 100644
  				3D85A309CDAA70C948DB7D06 /* HKUnit.swift in Sources */,
  				25B13BDAFD609EC61E01ED42 /* LocalizedString.swift in Sources */,
 diff --git a/G6SensorKit/G6SensorKit/G6AlertEvaluator.swift b/G6SensorKit/G6SensorKit/G6AlertEvaluator.swift
-index d132e31..57ec0b6 100644
+index d132e31..dfaf41b 100644
 --- a/G6SensorKit/G6SensorKit/G6AlertEvaluator.swift
 +++ b/G6SensorKit/G6SensorKit/G6AlertEvaluator.swift
 @@ -39,6 +39,11 @@ extension G6CGMManager {
@@ -59,8 +59,21 @@ index d132e31..57ec0b6 100644
          // Passive mode: the Dexcom app alerts the user, so raise nothing here.
          guard !state.passiveModeEnabled else {
              reconcileAlerts(due: [], delayed: nil, undelivered: [])
+@@ -108,7 +113,11 @@ extension G6CGMManager {
+ 
+         // A flagged command still queued well past the usual connection gap.
+         // Retracted once it goes out or is withdrawn.
+-        let delayed = CommandQueue(rawValues: state.pendingCommands).firstDelayed(now: now)
++        // A session start that waits for the reading-time resets is not
++        // late: the app holds it back itself.
++        let delayed = state.clockAlignment == nil
++            ? CommandQueue(rawValues: state.pendingCommands).firstDelayed(now: now)
++            : nil
+         if delayed != nil {
+             due.insert(.commandDelayed)
+         }
 diff --git a/G6SensorKit/G6SensorKit/G6CGMManager.swift b/G6SensorKit/G6SensorKit/G6CGMManager.swift
-index b74401e..c81282c 100644
+index b74401e..3a97dcc 100644
 --- a/G6SensorKit/G6SensorKit/G6CGMManager.swift
 +++ b/G6SensorKit/G6SensorKit/G6CGMManager.swift
 @@ -95,7 +95,7 @@ public final class G6CGMManager: CGMManager {
@@ -310,7 +323,7 @@ index b74401e..c81282c 100644
          log.default("Replacing transmitter %{public}@ with %{public}@", previousID, id)
  
          // A sensor session lives on the transmitter, so it cannot follow the
-@@ -619,6 +717,12 @@ public final class G6CGMManager: CGMManager {
+@@ -619,6 +717,14 @@ public final class G6CGMManager: CGMManager {
              state.lastSessionStartFailure = nil
              state.battery = nil
              state.algorithmStateDate = nil
@@ -319,11 +332,13 @@ index b74401e..c81282c 100644
 +            // Another sensor from here on, for the host. If it is already
 +            // running, its first reading follows the old sensor's last by
 +            // minutes, and the host must not take the two for one.
-+            state.dosingSince = self.isStandby ? nil : Date()
++            // In first-time setup there is no earlier sensor to tell apart:
++            // only the transmitter ID was corrected.
++            state.dosingSince = self.isStandby || !state.isOnboarded ? state.dosingSince : Date()
          }
  
          applyTransmitterSlot()
-@@ -631,6 +735,7 @@ public final class G6CGMManager: CGMManager {
+@@ -631,6 +737,7 @@ public final class G6CGMManager: CGMManager {
          } else {
              startSession()
          }
@@ -331,7 +346,7 @@ index b74401e..c81282c 100644
      }
  
      public func completeOnboarding() {
-@@ -655,15 +760,39 @@ public final class G6CGMManager: CGMManager {
+@@ -655,15 +762,39 @@ public final class G6CGMManager: CGMManager {
          session?.stop()
          session = nil
  
@@ -371,7 +386,7 @@ index b74401e..c81282c 100644
      /// Removes Dexcom Share credentials that older builds saved, for every transmitter.
      private static func deleteLegacyShareCredentials() {
          let query: [String: Any] = [
-@@ -758,8 +887,12 @@ public final class G6CGMManager: CGMManager {
+@@ -758,8 +889,12 @@ public final class G6CGMManager: CGMManager {
          // Runtime hook, not a data path: re-arm the pending connect and queue
          // backfill when a gap is detected. Readings arrive through the
          // session delegate on BLE events.
@@ -384,7 +399,7 @@ index b74401e..c81282c 100644
          // Time-based alerts — signal loss, a command that has not got
          // through — must not wait for a connection that may never come.
          evaluateAlerts()
-@@ -857,7 +990,8 @@ extension G6CGMManager: DeviceConfigurationSharing {
+@@ -857,7 +992,8 @@ extension G6CGMManager: DeviceConfigurationSharing {
  
      /// Re-arms the connection, for a host woken in the background.
      public func recheckAcquisition() {
@@ -394,7 +409,7 @@ index b74401e..c81282c 100644
      }
  }
  
-@@ -867,6 +1001,10 @@ extension G6CGMManager: DeviceConfigurationSharing {
+@@ -867,6 +1003,10 @@ extension G6CGMManager: DeviceConfigurationSharing {
  extension G6CGMManager: TransmitterSessionDelegate {
  
      public func transmitterSessionDidConnect(_ session: any TransmitterSessioning) {
@@ -405,7 +420,7 @@ index b74401e..c81282c 100644
          log.default("Connected to transmitter")
          connectionPhase = .connected
          // Expiry and signal loss are time-based: without this they would only
-@@ -875,6 +1013,10 @@ extension G6CGMManager: TransmitterSessionDelegate {
+@@ -875,6 +1015,10 @@ extension G6CGMManager: TransmitterSessionDelegate {
      }
  
      public func transmitterSession(_ session: any TransmitterSessioning, didError error: Error) {
@@ -416,7 +431,7 @@ index b74401e..c81282c 100644
          log.error("Session error: %{public}@", String(describing: error))
          connectionPhase = .searching
          delegate.notify { delegate in
-@@ -883,6 +1025,17 @@ extension G6CGMManager: TransmitterSessionDelegate {
+@@ -883,6 +1027,17 @@ extension G6CGMManager: TransmitterSessionDelegate {
      }
  
      public func transmitterSession(_ session: any TransmitterSessioning, didRead glucose: Glucose) {
@@ -434,7 +449,7 @@ index b74401e..c81282c 100644
          reconcileSession(with: glucose)
  
          // The Dexcom app can read glucose twice in one connection.
-@@ -905,7 +1058,12 @@ extension G6CGMManager: TransmitterSessionDelegate {
+@@ -905,7 +1060,12 @@ extension G6CGMManager: TransmitterSessionDelegate {
      }
  
      public func transmitterSession(_ session: any TransmitterSessioning, didReadBackfill glucose: [Glucose]) {
@@ -448,7 +463,7 @@ index b74401e..c81282c 100644
  
          guard !samples.isEmpty else {
              return
-@@ -916,6 +1074,10 @@ extension G6CGMManager: TransmitterSessionDelegate {
+@@ -916,6 +1076,10 @@ extension G6CGMManager: TransmitterSessionDelegate {
      }
  
      public func transmitterSession(_ session: any TransmitterSessioning, didReadTransmitterVersion message: TransmitterVersionRxMessage) {
@@ -459,7 +474,7 @@ index b74401e..c81282c 100644
          let firmware = message.firmwareVersion.map(String.init).joined(separator: ".")
          let wasAnubis = state.isAnubis
  
-@@ -934,6 +1096,10 @@ extension G6CGMManager: TransmitterSessionDelegate {
+@@ -934,6 +1098,10 @@ extension G6CGMManager: TransmitterSessionDelegate {
      }
  
      public func transmitterSession(_ session: any TransmitterSessioning, didReadTransmitterTime activationDate: Date) {
@@ -470,7 +485,7 @@ index b74401e..c81282c 100644
          // In direct mode this is the proof authentication succeeded; in
          // passive mode it is the first observed time frame. Record it now
          // rather than waiting for a glucose reading: a stopped or failed
-@@ -954,6 +1120,10 @@ extension G6CGMManager: TransmitterSessionDelegate {
+@@ -954,6 +1122,10 @@ extension G6CGMManager: TransmitterSessionDelegate {
      }
  
      public func transmitterSession(_ session: any TransmitterSessioning, didReadBattery message: BatteryStatusRxMessage) {
@@ -481,7 +496,7 @@ index b74401e..c81282c 100644
          log.default("Battery: A %d, B %d, resist %d", Int(message.voltageA), Int(message.voltageB), Int(message.resist))
  
          mutateState { state in
-@@ -964,6 +1134,10 @@ extension G6CGMManager: TransmitterSessionDelegate {
+@@ -964,6 +1136,10 @@ extension G6CGMManager: TransmitterSessionDelegate {
      }
  
      public func transmitterSession(_ session: any TransmitterSessioning, didReadUnknownData data: Data) {
@@ -492,7 +507,7 @@ index b74401e..c81282c 100644
          if let opcode = data.first {
              log.error("Unknown data received (opcode 0x%{public}@, %d bytes)", String(format: "%02x", opcode), data.count)
          } else {
-@@ -972,19 +1146,57 @@ extension G6CGMManager: TransmitterSessionDelegate {
+@@ -972,19 +1148,57 @@ extension G6CGMManager: TransmitterSessionDelegate {
      }
  
      public func transmitterSession(_ session: any TransmitterSessioning, didUpdatePeripheralIdentifier identifier: UUID?) {
@@ -556,7 +571,7 @@ index b74401e..c81282c 100644
      }
  
      // MARK: - Session reconciliation
-@@ -1101,12 +1313,50 @@ extension G6CGMManager: TransmitterSessionDelegate {
+@@ -1101,12 +1315,50 @@ extension G6CGMManager: TransmitterSessionDelegate {
          }
      }
  
@@ -608,7 +623,7 @@ index b74401e..c81282c 100644
      /// Stable across live and backfill delivery of the same reading: the
      /// transmitter-relative timestamp is the same in both paths.
      private func syncIdentifier(for glucose: Glucose) -> String {
-@@ -1167,12 +1417,324 @@ extension G6CGMManager: TransmitterSessionDelegate {
+@@ -1167,12 +1419,324 @@ extension G6CGMManager: TransmitterSessionDelegate {
  }
  
  
@@ -934,7 +949,7 @@ index b74401e..c81282c 100644
              return nil
          }
  
-@@ -1222,6 +1784,10 @@ extension G6CGMManager: TransmitterCommandSource {
+@@ -1222,6 +1786,10 @@ extension G6CGMManager: TransmitterCommandSource {
      }
  
      public func transmitterSession(_ session: any TransmitterSessioning, didFail command: Command, with error: Error) {
@@ -945,7 +960,7 @@ index b74401e..c81282c 100644
          log.error("Command failed: %{public}@ — %{public}@", String(describing: command), String(describing: error))
  
          // Not retried, whatever the command: by the next connection a stop
-@@ -1262,6 +1828,10 @@ extension G6CGMManager: TransmitterCommandSource {
+@@ -1262,6 +1830,10 @@ extension G6CGMManager: TransmitterCommandSource {
      }
  
      public func transmitterSession(_ session: any TransmitterSessioning, didComplete command: Command, response: TransmitterRxMessage?) {
@@ -956,7 +971,7 @@ index b74401e..c81282c 100644
          log.default("Command completed: %{public}@", String(describing: command))
          lockedInFlightCommand.mutate { $0 = nil }
  
-@@ -1298,6 +1868,500 @@ extension G6CGMManager: TransmitterCommandSource {
+@@ -1298,6 +1870,517 @@ extension G6CGMManager: TransmitterCommandSource {
              break
          }
      }
@@ -1249,11 +1264,13 @@ index b74401e..c81282c 100644
 +
 +        case let .holdFailed(elapsed):
 +            var calibration = G6ClockStore.calibration
-+            calibration.recordHoldFailure(after: elapsed)
++            let shortened = calibration.recordHoldFailure(after: elapsed)
 +            G6ClockStore.calibration = calibration
 +            progress.holdFailures += 1
-+            log.error("Reading time: the link dropped %{public}@ s into a hold; holds are now %{public}@ s at most",
-+                      Self.seconds(elapsed), Self.seconds(calibration.maximumHold))
++            log.error("Reading time: the link dropped %{public}@ s into a hold; %{public}@ %{public}@ s at most",
++                      Self.seconds(elapsed),
++                      shortened ? "the second time at that length, so holds are now" : "holds stay",
++                      Self.seconds(calibration.maximumHold))
 +            mutateState { state in
 +                state.clockAlignment = progress
 +            }
@@ -1301,11 +1318,13 @@ index b74401e..c81282c 100644
 +    /// Stops reading the second transmitter. Its sensor session continues on
 +    /// the transmitter.
 +    public func removeStandby() {
-+        guard let standby = standby else {
-+            return
-+        }
 +        let lock = ownPairLock
 +        lock.lock()
++        // Read with the pair locked: a change of transmitters may be under way.
++        guard let standby = lockedStandby.value else {
++            lock.unlock()
++            return
++        }
 +        log.default("Removing the second transmitter, %{public}@", standby.state.transmitterID)
 +        lockedStandby.value = nil
 +        standby.shutDown()
@@ -1335,12 +1354,19 @@ index b74401e..c81282c 100644
 +    ///   to take over with; nothing changes then.
 +    @discardableResult
 +    public func useStandbyForDosing() -> Bool {
-+        guard owner == nil, let standby = standby else {
++        guard owner == nil else {
 +            return false
 +        }
 +
 +        let lock = ownPairLock
 +        lock.lock()
++
++        // Read with the pair locked: it may have been removed a moment ago,
++        // and a removed one has no session to take.
++        guard let standby = lockedStandby.value else {
++            lock.unlock()
++            return false
++        }
 +
 +        let mine = state
 +        let theirs = standby.state
@@ -1362,6 +1388,10 @@ index b74401e..c81282c 100644
 +        newMine.dosingSince = boundary
 +        var newTheirs = mine.keepingRole(of: theirs)
 +        newTheirs.dosingSince = nil
++        // The transmitter that becomes the second one is set up, whatever
++        // was left of the setup of the one that takes its place.
++        newTheirs.isOnboarded = mine.isOnboarded
++        newTheirs.setupStep = mine.setupStep
 +
 +        // The sessions stay with their transmitters.
 +        let mySession = session
@@ -1422,8 +1452,10 @@ index b74401e..c81282c 100644
 +        }
 +
 +        // What the new transmitter read since the old one's last reading is
-+        // the host's to have at once. With the old one out of range, that is
-+        // a current value and a trend without waiting for the next reading.
++        // the host's to have at once. With the old one silent for a while,
++        // that is a current value and a trend without waiting for the next
++        // reading. With both current, a host may drop a reading this close to
++        // its last one (Trio does, within 3.5 minutes) and wait for the next.
 +        let waiting = newMine.recentReadings
 +            .filter { $0.date >= boundary }
 +            .compactMap { newGlucoseSample(from: $0) }
@@ -1458,7 +1490,7 @@ index b74401e..c81282c 100644
  
  
 diff --git a/G6SensorKit/G6SensorKit/G6CGMManagerState.swift b/G6SensorKit/G6SensorKit/G6CGMManagerState.swift
-index dde21f1..bab6dfb 100644
+index dde21f1..a2b66a8 100644
 --- a/G6SensorKit/G6SensorKit/G6CGMManagerState.swift
 +++ b/G6SensorKit/G6SensorKit/G6CGMManagerState.swift
 @@ -25,6 +25,144 @@ public enum G6SetupStep: String {
@@ -1715,10 +1747,10 @@ index dde21f1..bab6dfb 100644
          raw["setupStep"] = setupStep?.rawValue
          if !pendingCommands.isEmpty {
              raw["pendingCommands"] = pendingCommands
-@@ -462,6 +688,86 @@ public struct G6CGMManagerState: RawRepresentable {
-     /// A session start is queued but the transmitter has not acknowledged it
-     /// yet, so there is no start date to judge warm-up by — it is about to
-     /// begin rather than already running.
+@@ -459,6 +685,86 @@ public struct G6CGMManagerState: RawRepresentable {
+         return sensorStartDate?.addingTimeInterval(warmupPeriod)
+     }
+ 
 +    /// Where this transmitter's readings fall, in seconds past the
 +    /// five-minute mark: 0 ..< 300. Nil before its clock was read.
 +    public var readingPhase: TimeInterval? {
@@ -1799,9 +1831,9 @@ index dde21f1..bab6dfb 100644
 +        return state
 +    }
 +
-     public var hasPendingSessionStart: Bool {
-         return pendingCommands.contains { raw in
-             if case .startSensor? = Command(rawValue: raw) {
+     /// A session start is queued but the transmitter has not acknowledged it
+     /// yet, so there is no start date to judge warm-up by — it is about to
+     /// begin rather than already running.
 @@ -708,6 +1014,21 @@ extension G6CGMManagerState: Equatable {
              && lhs.configuredByAnotherController == rhs.configuredByAnotherController
              && lhs.watchDirectReadEnabled == rhs.watchDirectReadEnabled
@@ -2481,7 +2513,7 @@ index 0000000..ffa9f9e
 +    }
 +}
 diff --git a/G6SensorKit/G6SensorKitUI/G6UICoordinator.swift b/G6SensorKit/G6SensorKitUI/G6UICoordinator.swift
-index b91e6ae..a9dfdea 100644
+index b91e6ae..5b3e5f8 100644
 --- a/G6SensorKit/G6SensorKitUI/G6UICoordinator.swift
 +++ b/G6SensorKit/G6SensorKitUI/G6UICoordinator.swift
 @@ -32,6 +32,8 @@ enum G6UIScreen {
@@ -2610,8 +2642,8 @@ index b91e6ae..a9dfdea 100644
                          switch self.flowMode {
                          case .onboarding:
 -                            self.createManagerIfNeeded(transmitterID: id)
-+                            if self.standbyOwner != nil, let manager = self.cgmManager, manager.state.transmitterID != id {
-+                                // Back on this screen with another ID for the second transmitter.
++                            if let manager = self.cgmManager, manager.state.transmitterID != id {
++                                // Back on this screen with another ID.
 +                                manager.replaceTransmitter(id: id)
 +                            } else {
 +                                self.createManagerIfNeeded(transmitterID: id)
@@ -3681,10 +3713,10 @@ index 70c885a..f160203 100644
      }
 diff --git a/G6SensorKit/Sources/G6SensorCore/Session/ClockAlignment.swift b/G6SensorKit/Sources/G6SensorCore/Session/ClockAlignment.swift
 new file mode 100644
-index 0000000..616305d
+index 0000000..5a87d5e
 --- /dev/null
 +++ b/G6SensorKit/Sources/G6SensorCore/Session/ClockAlignment.swift
-@@ -0,0 +1,424 @@
+@@ -0,0 +1,462 @@
 +//
 +//  ClockAlignment.swift
 +//  G6SensorKit
@@ -3778,37 +3810,55 @@ index 0000000..616305d
 +
 +    /// The longest the link is held open for a reset. The transmitter keeps
 +    /// a link for 60 seconds when asked (the pairing prompt relies on it);
-+    /// this stays inside that. It only goes down, when a hold fails.
++    /// this stays inside that. It goes down when two holds fail at the same
++    /// length: that is the transmitter's doing. One failed hold is a link
++    /// that dropped, as links do.
 +    public var maximumHold: TimeInterval
++
++    /// A hold that failed, not yet matched by a second one: how far in, and when.
++    public var unmatchedHoldFailure: TimeInterval?
++    public var unmatchedHoldFailureDate: Date?
 +
 +    public static let defaultResetDelay: TimeInterval = 1
 +    public static let defaultMaximumHold: TimeInterval = 50
 +    public static let minimumHold: TimeInterval = 8
++    /// Two failed holds this close in length, within a day, are one cause.
++    public static let holdFailureAgreement: TimeInterval = 5
++    public static let holdFailureMemory: TimeInterval = 24 * 60 * 60
 +
 +    public init(
 +        resetDelay: TimeInterval = ClockAlignmentCalibration.defaultResetDelay,
 +        resetDelaySamples: Int = 0,
-+        maximumHold: TimeInterval = ClockAlignmentCalibration.defaultMaximumHold
++        maximumHold: TimeInterval = ClockAlignmentCalibration.defaultMaximumHold,
++        unmatchedHoldFailure: TimeInterval? = nil,
++        unmatchedHoldFailureDate: Date? = nil
 +    ) {
 +        self.resetDelay = resetDelay
 +        self.resetDelaySamples = resetDelaySamples
 +        self.maximumHold = maximumHold
++        self.unmatchedHoldFailure = unmatchedHoldFailure
++        self.unmatchedHoldFailureDate = unmatchedHoldFailureDate
 +    }
 +
 +    public init(rawValue: [String: Any]) {
 +        self.init(
 +            resetDelay: rawValue["resetDelay"] as? Double ?? Self.defaultResetDelay,
 +            resetDelaySamples: rawValue["resetDelaySamples"] as? Int ?? 0,
-+            maximumHold: rawValue["maximumHold"] as? Double ?? Self.defaultMaximumHold
++            maximumHold: rawValue["maximumHold"] as? Double ?? Self.defaultMaximumHold,
++            unmatchedHoldFailure: rawValue["unmatchedHoldFailure"] as? Double,
++            unmatchedHoldFailureDate: rawValue["unmatchedHoldFailureDate"] as? Date
 +        )
 +    }
 +
 +    public var rawValue: [String: Any] {
-+        return [
++        var raw: [String: Any] = [
 +            "resetDelay": resetDelay,
 +            "resetDelaySamples": resetDelaySamples,
 +            "maximumHold": maximumHold,
 +        ]
++        raw["unmatchedHoldFailure"] = unmatchedHoldFailure
++        raw["unmatchedHoldFailureDate"] = unmatchedHoldFailureDate
++        return raw
 +    }
 +
 +    /// Learns the reset delay from the first clock read after a reset.
@@ -3831,10 +3881,30 @@ index 0000000..616305d
 +        return observed
 +    }
 +
-+    /// A hold ended early, after `elapsed` seconds: do not hold that long again.
-+    public mutating func recordHoldFailure(after elapsed: TimeInterval) {
-+        let learned = max(Self.minimumHold, (elapsed - 5).rounded(.down))
-+        maximumHold = min(maximumHold, learned)
++    /// A hold ended early, after `elapsed` seconds. The first time, that is
++    /// remembered and nothing changes: links drop. When a second hold fails
++    /// at about the same length within a day, the transmitter does not keep
++    /// a link that long, and holds stay shorter from then on.
++    ///
++    /// - Returns: whether `maximumHold` went down.
++    @discardableResult
++    public mutating func recordHoldFailure(after elapsed: TimeInterval, at date: Date = Date()) -> Bool {
++        if let earlier = unmatchedHoldFailure, let earlierDate = unmatchedHoldFailureDate,
++           date.timeIntervalSince(earlierDate) < Self.holdFailureMemory,
++           abs(earlier - elapsed) <= Self.holdFailureAgreement
++        {
++            unmatchedHoldFailure = nil
++            unmatchedHoldFailureDate = nil
++            let learned = max(Self.minimumHold, (min(earlier, elapsed) - 5).rounded(.down))
++            guard learned < maximumHold else {
++                return false
++            }
++            maximumHold = learned
++            return true
++        }
++        unmatchedHoldFailure = elapsed
++        unmatchedHoldFailureDate = date
++        return false
 +    }
 +}
 +
@@ -4797,10 +4867,10 @@ index ef56657..ae2c033 100644
          }
 diff --git a/G6SensorKit/Tests/G6SensorCoreTests/ClockAlignmentTests.swift b/G6SensorKit/Tests/G6SensorCoreTests/ClockAlignmentTests.swift
 new file mode 100644
-index 0000000..b7f4306
+index 0000000..9697485
 --- /dev/null
 +++ b/G6SensorKit/Tests/G6SensorCoreTests/ClockAlignmentTests.swift
-@@ -0,0 +1,258 @@
+@@ -0,0 +1,281 @@
 +//
 +//  ClockAlignmentTests.swift
 +//  G6SensorCoreTests
@@ -4986,18 +5056,41 @@ index 0000000..b7f4306
 +        XCTAssertEqual(calibration, ClockAlignmentCalibration())
 +    }
 +
-+    func testAFailedHoldShortensTheNext() {
++    func testOneFailedHoldChangesNothing() {
 +        var calibration = ClockAlignmentCalibration()
-+        calibration.recordHoldFailure(after: 31.4)
++        XCTAssertFalse(calibration.recordHoldFailure(after: 3))
++        XCTAssertEqual(calibration.maximumHold, ClockAlignmentCalibration.defaultMaximumHold)
++    }
++
++    func testTwoHoldsFailingAtTheSameLengthShortenTheNext() {
++        let now = Date(timeIntervalSince1970: 1_800_000_000)
++        var calibration = ClockAlignmentCalibration()
++        XCTAssertFalse(calibration.recordHoldFailure(after: 31.4, at: now))
++        XCTAssertTrue(calibration.recordHoldFailure(after: 33, at: now.addingTimeInterval(300)))
 +        XCTAssertEqual(calibration.maximumHold, 26)
-+        calibration.recordHoldFailure(after: 45)
++        XCTAssertNil(calibration.unmatchedHoldFailure)
++
++        // Longer than what is known already: nothing to learn.
++        XCTAssertFalse(calibration.recordHoldFailure(after: 45, at: now))
++        XCTAssertFalse(calibration.recordHoldFailure(after: 45, at: now))
 +        XCTAssertEqual(calibration.maximumHold, 26)
-+        calibration.recordHoldFailure(after: 3)
-+        XCTAssertEqual(calibration.maximumHold, ClockAlignmentCalibration.minimumHold)
++    }
++
++    func testHoldsFailingAtDifferentLengthsOrDaysApartChangeNothing() {
++        let now = Date(timeIntervalSince1970: 1_800_000_000)
++        var calibration = ClockAlignmentCalibration()
++        calibration.recordHoldFailure(after: 3, at: now)
++        XCTAssertFalse(calibration.recordHoldFailure(after: 30, at: now.addingTimeInterval(300)))
++        XCTAssertFalse(calibration.recordHoldFailure(after: 31, at: now.addingTimeInterval(2 * 86400)))
++        XCTAssertEqual(calibration.maximumHold, ClockAlignmentCalibration.defaultMaximumHold)
++        XCTAssertEqual(calibration.unmatchedHoldFailure, 31)
 +    }
 +
 +    func testCalibrationRoundTrips() {
-+        let calibration = ClockAlignmentCalibration(resetDelay: 2.25, resetDelaySamples: 3, maximumHold: 31)
++        let calibration = ClockAlignmentCalibration(
++            resetDelay: 2.25, resetDelaySamples: 3, maximumHold: 31,
++            unmatchedHoldFailure: 12.5, unmatchedHoldFailureDate: Date(timeIntervalSince1970: 1_800_000_000)
++        )
 +        XCTAssertEqual(ClockAlignmentCalibration(rawValue: calibration.rawValue), calibration)
 +        XCTAssertEqual(ClockAlignmentCalibration(rawValue: [:]), ClockAlignmentCalibration())
 +    }

@@ -149,6 +149,12 @@ struct CurrentGlucoseView: View {
         guard glucose.count >= 2 else {
             return "--"
         }
+        // The step from one sensor to another is not a change in glucose.
+        if let change = GlucoseSensorSwitch.date, let newer = glucose.last?.date, let older = glucose.first?.date,
+           older < change, newer >= change
+        {
+            return "--"
+        }
 
         let lastGlucose = Decimal(glucose.last?.primaryGlucose ?? 0)
         let secondLastGlucose = Decimal(glucose.first?.primaryGlucose ?? 0)

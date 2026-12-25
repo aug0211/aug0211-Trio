@@ -217,6 +217,7 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
     @MainActor func deleteGlucoseSource() async {
         cgmManager = nil
         glucoseSource = nil
+        NightscoutCGMSensors.current = nil
         settingsManager.settings.cgm = cgmDefaultModel.type
         settingsManager.settings.cgmPluginIdentifier = cgmDefaultModel.id
         updateGlucoseSource(
@@ -254,6 +255,8 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
             removeCalibrations()
             cgmManager = nil
             glucoseSource = nil
+            // A plugin source says again which sensor it reads; any other reads none of these.
+            NightscoutCGMSensors.current = nil
         }
 
         self.cgmGlucoseSourceType = cgmGlucoseSourceType

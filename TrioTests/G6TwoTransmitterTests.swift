@@ -420,6 +420,35 @@ extension G6HostSpy: CGMManagerDelegate {
         #expect(try #require(manager.state.dosingSince) >= firstChange)
         #expect(manager.standby?.state.dosingSince == nil)
     }
+    @Test("The transmitter that becomes the second one is set up, whatever was left of the other's setup")
+    func secondOneIsSetUpAfterTheChange() throws {
+        let now = Date()
+        var raw = G6Pair.running(G6Pair.first, readings: [G6Pair.reading(at: now.addingTimeInterval(-60))]).rawValue
+        raw["standby"] = G6Pair.running(G6Pair.second, readings: [G6Pair.reading(at: now.addingTimeInterval(-50))]) {
+            $0.isOnboarded = false
+            $0.setupStep = .warmup
+        }.rawValue
+        let manager = try #require(PairedG6Manager(rawState: raw))
+        #expect(manager.standby?.isOnboarded == false)
+
+        #expect(manager.useStandbyForDosing())
+        #expect(manager.isOnboarded)
+        #expect(manager.state.setupStep == nil)
+        let standby = try #require(manager.standby)
+        #expect(standby.state.transmitterID == G6Pair.first)
+        #expect(standby.isOnboarded)
+        #expect(standby.state.setupStep == nil)
+    }
+
+    @Test("A second transmitter that was removed cannot take over") func removedCannotTakeOver() throws {
+        let manager = try G6Pair.pair()
+        manager.removeStandby()
+        #expect(!manager.useStandbyForDosing())
+        #expect(manager.state.transmitterID == G6Pair.first)
+        #expect(manager.state.dosingSince == nil)
+        manager.removeStandby()
+        #expect(manager.standby == nil)
+    }
 }
 
 // MARK: - Reading time

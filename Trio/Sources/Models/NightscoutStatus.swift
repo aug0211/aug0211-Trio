@@ -41,6 +41,9 @@ struct NightscoutCGMSensors: JSON, Equatable {
     let active: String
     /// When it took over from the other sensor. Left out when it never did.
     var activeSince: Date?
+    /// When its sensor session started, for the sensor's age: Nightscout's own sensor age follows the newest
+    /// Sensor Start, which is the other sensor's after a change back. Left out with no session.
+    var activeSessionStart: Date?
     /// Transmitter ID of the second sensor. Left out when Trio reads one sensor.
     var backup: String?
     /// Whether the second sensor has a current reading. `swap_sensor` is refused without one.

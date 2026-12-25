@@ -94,11 +94,14 @@ final class PluginSource: GlucoseSource {
         NightscoutCGMSensors.current = NightscoutCGMSensors(
             active: state.transmitterID,
             activeSince: state.dosingSince,
+            activeSessionStart: state.sensorStartDate,
             backup: standby?.transmitterID,
             backupReady: backupReading != nil,
             backupGlucose: backupReading.map { Int($0.glucoseMgDL.rounded()) },
             backupDate: backupReading?.date
         )
+
+        GlucoseSensorSwitch.remember(transmitterIDs: [state.transmitterID, standby?.transmitterID].compactMap { $0 })
 
         guard let date = state.dosingSince else { return }
         if GlucoseSensorSwitch.record(date) {
@@ -113,11 +116,9 @@ final class PluginSource: GlucoseSource {
                 backup: standby?.transmitterID,
                 requestedBy: GlucoseSensorSwitch.requestedBy
             )
-            Foundation.NotificationCenter.default.post(
-                name: GlucoseSensorSwitch.didChangeNotification,
-                object: nil,
-                userInfo: [GlucoseSensorSwitch.noteKey: note]
-            )
+            // Kept until Nightscout has it.
+            GlucoseSensorSwitch.keepPendingNote(note)
+            Foundation.NotificationCenter.default.post(name: GlucoseSensorSwitch.didChangeNotification, object: nil)
         }
     }
 

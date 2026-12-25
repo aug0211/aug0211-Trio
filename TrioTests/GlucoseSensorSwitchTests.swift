@@ -89,6 +89,29 @@ import Testing
         #expect(UserDefaults.standard.object(forKey: "GlucoseSensorSwitch.date") == nil)
     }
 
+    @Test("A note waits until it is taken, by one taker, and not for ever") func pendingNote() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        _ = GlucoseSensorSwitch.takePendingNote()
+        GlucoseSensorSwitch.keepPendingNote("changed", now: now)
+        let taken = GlucoseSensorSwitch.takePendingNote(now: now.addingTimeInterval(60))
+        #expect(taken?.note == "changed")
+        #expect(taken?.date == now)
+        #expect(GlucoseSensorSwitch.takePendingNote(now: now) == nil)
+
+        // Given back after a failed upload, with the time of the change.
+        GlucoseSensorSwitch.keepPendingNote("changed", now: now)
+        #expect(GlucoseSensorSwitch.takePendingNote(now: now.addingTimeInterval(7 * 60 * 60)) == nil)
+        #expect(GlucoseSensorSwitch.takePendingNote(now: now) == nil)
+    }
+
+    @Test("Transmitters read lately are remembered for log exports") func rememberedTransmitters() {
+        UserDefaults.standard.removeObject(forKey: "GlucoseSensorSwitch.transmitterIDs")
+        GlucoseSensorSwitch.remember(transmitterIDs: ["8AAAA1", "8BBBB2"])
+        GlucoseSensorSwitch.remember(transmitterIDs: ["8BBBB2", "", "8CCCC3"])
+        #expect(GlucoseSensorSwitch.rememberedTransmitterIDs == ["8AAAA1", "8BBBB2", "8CCCC3"])
+        UserDefaults.standard.removeObject(forKey: "GlucoseSensorSwitch.transmitterIDs")
+    }
+
     @Test("The note for followers names the sensor in use, the backup, and who asked") func note() {
         #expect(
             GlucoseSensorSwitch.note(active: "8LW6JL", backup: "8L4CWX", requestedBy: "Dad")
@@ -210,5 +233,6 @@ import Testing
         #expect(pairJSON["backupReady"] as? Bool == true)
         #expect(pairJSON["backupGlucose"] as? Int == 151)
         #expect(pairJSON["activeSince"] as? Double == 1_800_000_000)
+        #expect(pairJSON["activeSessionStart"] == nil)
     }
 }

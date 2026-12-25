@@ -354,11 +354,10 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
         // The CGM changed the sensor Trio loops from: a note says so, and the device status says which one it is
         // now, without waiting for the next loop.
         Foundation.NotificationCenter.default.publisher(for: GlucoseSensorSwitch.didChangeNotification)
-            .sink { [weak self] notification in
+            .sink { [weak self] _ in
                 guard let self else { return }
                 self.requestUpload(.deviceStatus)
-                guard let note = notification.userInfo?[GlucoseSensorSwitch.noteKey] as? String else { return }
-                Task { await self.uploadNoteTreatment(note: note) }
+                Task { await self.uploadPendingSensorSwitchNote() }
             }
             .store(in: &subscriptions)
     }
@@ -604,6 +603,9 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
             return
         }
 
+        // A note for a change of sensor that did not get through is tried again with every status.
+        await uploadPendingSensorSwitchNote()
+
         let tddContext = CoreDataStack.shared.newTaskContext()
         tddContext.name = "uploadDeviceStatus.tdd"
         let results = try await CoreDataStack.shared.fetchEntitiesAsync(
@@ -708,9 +710,9 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
             )
 
             recommendedBolus = apsManager.roundBolus(amount: result.insulinCalculated)
-        } else if announcesSensorChange {
-            recommendedBolus = lastRecommendedBolus ?? 0
         }
+        // With no new determination nothing was calculated: the last value goes up again, or none.
+        let recommendedBolusToUpload: Decimal? = announcesSensorChange ? lastRecommendedBolus : recommendedBolus
 
         // Bolus increment
         let bolusIncrement = settingsManager.preferences.bolusIncrement
@@ -726,7 +728,7 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
             suggested: suggestedToUpload,
             enacted: settingsManager.settings.dosingMode.automation != .off ? enactedToUpload : nil,
             version: Bundle.main.releaseVersionNumber ?? "Unknown",
-            recommendedBolus: recommendedBolus,
+            recommendedBolus: recommendedBolusToUpload,
             dosingMode: settingsManager.settings.dosingMode.rawValue,
             smoothGlucose: settingsManager.settings.smoothGlucose,
             iobForecast: iob.flatMap { $0.count > 1 ? NightscoutIOBForecast($0) : nil },
@@ -735,7 +737,7 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
 
         debug(
             .nightscout,
-            "Device status ready: enacted \(openapsStatus.enacted != nil), suggested \(openapsStatus.suggested != nil), recommended bolus \(recommendedBolus) U"
+            "Device status ready: enacted \(openapsStatus.enacted != nil), suggested \(openapsStatus.suggested != nil), recommended bolus \(recommendedBolusToUpload.map { "\($0) U" } ?? "none")"
         )
 
         // Gather all relevant data for NS Status
@@ -768,7 +770,7 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
         do {
             try await nightscout.uploadDeviceStatus(status)
             info(.nightscout, "Device status uploaded")
-            lastRecommendedBolus = recommendedBolus
+            lastRecommendedBolus = recommendedBolusToUpload
             if openapsStatus.cgmSensors != nil {
                 NightscoutCGMSensors.hasUnannouncedChange = false
             }
@@ -792,6 +794,14 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
             }
         } catch {
             warning(.nightscout, "Device status upload failed", error: error)
+        }
+    }
+
+    /// Sends the note for a change of sensor that Nightscout does not have yet, and keeps it when that fails.
+    private func uploadPendingSensorSwitchNote() async {
+        guard let pending = GlucoseSensorSwitch.takePendingNote() else { return }
+        if await uploadNoteTreatment(note: pending.note) == false {
+            GlucoseSensorSwitch.keepPendingNote(pending.note, now: pending.date)
         }
     }
 

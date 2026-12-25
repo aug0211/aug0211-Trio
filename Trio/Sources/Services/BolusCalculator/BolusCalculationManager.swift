@@ -218,10 +218,14 @@ final class BaseBolusCalculationManager: BolusCalculationManager, Injectable {
 
         // Filter for readings less than 20 minutes old
         let twentyMinutesAgo = Date().addingTimeInterval(-20 * 60)
-        let recentObjects = objects.filter {
-            guard let date = $0.date else { return false }
-            return date > twentyMinutesAgo
-        }
+        // After the CGM changed sensors, only the new sensor's readings make a trend: the step from one sensor
+        // to the other is not a change in glucose. No trend until the new sensor has given two readings.
+        let recentObjects = GlucoseSensorSwitch.currentSensorReadings(
+            objects.filter {
+                guard let date = $0.date else { return false }
+                return date > twentyMinutesAgo
+            }
+        ) { $0.date ?? .distantPast }
 
         // Calculate delta using newest and oldest readings within 20-minute window
         let delta: Decimal

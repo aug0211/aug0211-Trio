@@ -131,6 +131,10 @@ struct SensitiveValues {
         add(defaults.string(forKey: "trioRemoteControlSharedSecret"), .remoteSecret)
         add(defaults.string(forKey: "deviceToken"), .pushToken)
         add(PropertyPersistentFlags.shared.telemetryInstallId, .installID)
+        // G6 transmitters read lately: a second one that was removed is no longer in the CGM's state.
+        for transmitterID in GlucoseSensorSwitch.rememberedTransmitterIDs {
+            add(transmitterID, .cgmSerial)
+        }
     }
 
     // G7 logs the Share account at sign-in; after a sign-out that line is the only record of it

@@ -354,15 +354,16 @@ final class BaseAPSManager: APSManager, Injectable {
                 return
             }
 
+            // Before the loop starts, so the loop doses with the new profile. Also when the loop waits below: a
+            // scheduled switch is due when it is due.
+            await self.therapyProfileManager?.runDueScheduledSwitch()
+
             // After the CGM changed sensors, no dosing decision until the new sensor has given a trend of its
             // own. Not an error: the temp basal that runs goes on, and the next reading starts the loop.
             if let reason = await self.sensorSwitchHoldReason() {
                 info(.loop, "Loop skipped: \(reason)")
                 return
             }
-
-            // Before the loop starts, so the loop doses with the new profile.
-            await self.therapyProfileManager?.runDueScheduledSwitch()
 
             // Atomic check-and-set via actor — eliminates the race between
             // checking isLooping.value and sending isLooping(true).

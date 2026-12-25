@@ -23,9 +23,8 @@ enum GlucoseSensorSwitch {
     /// Readings of the new sensor the loop waits for: two make a delta.
     static let requiredReadings = 2
 
-    /// Posted when a change of sensor was recorded. `userInfo[noteKey]` says it in a sentence, for followers.
+    /// Posted when a change of sensor was recorded; the note for followers waits in `takePendingNote`.
     static let didChangeNotification = Notification.Name("GlucoseSensorSwitch.didChange")
-    static let noteKey = "note"
 
     private static let dateKey = "GlucoseSensorSwitch.date"
     private static let lock = NSLock()
@@ -48,6 +47,51 @@ enum GlucoseSensorSwitch {
             defer { lock.unlock() }
             requester = newValue
         }
+    }
+
+    private static let pendingNoteKey = "GlucoseSensorSwitch.pendingNote"
+    private static let pendingNoteDateKey = "GlucoseSensorSwitch.pendingNoteDate"
+    private static let transmitterIDsKey = "GlucoseSensorSwitch.transmitterIDs"
+
+    /// A note that is not worth sending any more: it would be dated when it is sent.
+    static let pendingNoteLifetime: TimeInterval = 6 * 60 * 60
+
+    /// Keeps the note for a change until Nightscout has it.
+    static func keepPendingNote(_ note: String, now: Date = Date()) {
+        lock.lock()
+        defer { lock.unlock() }
+        UserDefaults.standard.set(note, forKey: pendingNoteKey)
+        UserDefaults.standard.set(now, forKey: pendingNoteDateKey)
+    }
+
+    /// Takes the note that waits, so that one caller sends it. Give it back with `keepPendingNote` when that fails.
+    static func takePendingNote(now: Date = Date()) -> (note: String, date: Date)? {
+        lock.lock()
+        defer { lock.unlock() }
+        let defaults = UserDefaults.standard
+        guard let note = defaults.string(forKey: pendingNoteKey) else { return nil }
+        let date = defaults.object(forKey: pendingNoteDateKey) as? Date ?? now
+        defaults.removeObject(forKey: pendingNoteKey)
+        defaults.removeObject(forKey: pendingNoteDateKey)
+        guard now.timeIntervalSince(date) < pendingNoteLifetime else { return nil }
+        return (note, date)
+    }
+
+    /// The transmitters the CGM read lately, for log exports: their IDs are in the logs after they are removed.
+    static var rememberedTransmitterIDs: [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return UserDefaults.standard.stringArray(forKey: transmitterIDsKey) ?? []
+    }
+
+    static func remember(transmitterIDs: [String]) {
+        lock.lock()
+        defer { lock.unlock() }
+        var known = UserDefaults.standard.stringArray(forKey: transmitterIDsKey) ?? []
+        let new = transmitterIDs.filter { !$0.isEmpty && !known.contains($0) }
+        guard !new.isEmpty else { return }
+        known.append(contentsOf: new)
+        UserDefaults.standard.set(Array(known.suffix(8)), forKey: transmitterIDsKey)
     }
 
     /// The change in a sentence, for a Nightscout note.
