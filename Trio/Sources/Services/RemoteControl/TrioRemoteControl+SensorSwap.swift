@@ -24,7 +24,7 @@ extension TrioRemoteControl {
         func status(swapped: Bool) -> RemoteSensorSwapStatus {
             RemoteSensorSwapStatus(
                 active: manager.state.transmitterID,
-                backup: manager.standby?.state.transmitterID,
+                secondary: manager.standby?.state.transmitterID,
                 swapped: swapped
             )
         }

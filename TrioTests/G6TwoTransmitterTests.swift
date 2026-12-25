@@ -279,9 +279,9 @@ extension G6HostSpy: CGMManagerDelegate {
             $0.shareServer = .us
             $0.shareReceiverSerial = "SM11111111"
             $0.shareUploadedThrough = lastOfFirst
-            $0.backupShareUsername = "backup-account"
-            $0.backupShareServer = .us
-            $0.backupShareReceiverSerial = "SM22222222"
+            $0.secondaryShareUsername = "secondary-account"
+            $0.secondaryShareServer = .us
+            $0.secondaryShareReceiverSerial = "SM22222222"
             $0.sensorCode = "9713"
         }.rawValue
         let secondStart = now.addingTimeInterval(-3 * 60 * 60)
@@ -292,10 +292,10 @@ extension G6HostSpy: CGMManagerDelegate {
         let manager = try #require(PairedG6Manager(rawState: raw))
         let standby = try #require(manager.standby)
 
-        // The standby uploads to the backup account.
-        #expect(standby.state.shareUsername == "backup-account")
+        // The standby uploads to the secondary account.
+        #expect(standby.state.shareUsername == "secondary-account")
         #expect(standby.state.shareReceiverSerial == "SM22222222")
-        #expect(standby.state.backupShareUsername == nil)
+        #expect(standby.state.secondaryShareUsername == nil)
 
         #expect(manager.standbyIsReadyForDosing)
         #expect(manager.useStandbyForDosing())
@@ -324,10 +324,10 @@ extension G6HostSpy: CGMManagerDelegate {
         #expect(manager.state.shareUsername == "primary-account")
         #expect(manager.state.shareReceiverSerial == "SM11111111")
         #expect(manager.state.shareUploadedThrough == lastOfFirst)
-        #expect(manager.state.backupShareUsername == "backup-account")
-        #expect(standby.state.shareUsername == "backup-account")
+        #expect(manager.state.secondaryShareUsername == "secondary-account")
+        #expect(standby.state.shareUsername == "secondary-account")
         #expect(standby.state.shareReceiverSerial == "SM22222222")
-        #expect(standby.state.backupShareUsername == nil)
+        #expect(standby.state.secondaryShareUsername == nil)
 
         // And it is saved that way.
         let restored = try #require(PairedG6Manager(rawState: manager.rawState))
@@ -335,7 +335,7 @@ extension G6HostSpy: CGMManagerDelegate {
         #expect(restored.state.radio == 1)
         #expect(restored.standby?.state.transmitterID == G6Pair.first)
         #expect(restored.standby?.state.radio == 0)
-        #expect(restored.standby?.state.shareUsername == "backup-account")
+        #expect(restored.standby?.state.shareUsername == "secondary-account")
     }
 
     @Test("Queued commands stay with their transmitter") func commandsFollowTheTransmitter() throws {

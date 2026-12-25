@@ -90,15 +90,15 @@ final class PluginSource: GlucoseSource {
         // For followers: which sensor Trio loops from, and whether a second one could take over.
         let state = manager.state
         let standby = manager.standby?.state
-        let backupReading = standby.flatMap { $0.hasCurrentReading() ? $0.latestReading : nil }
+        let secondaryReading = standby.flatMap { $0.hasCurrentReading() ? $0.latestReading : nil }
         NightscoutCGMSensors.current = NightscoutCGMSensors(
             active: state.transmitterID,
             activeSince: state.dosingSince,
             activeSessionStart: state.sensorStartDate,
-            backup: standby?.transmitterID,
-            backupReady: backupReading != nil,
-            backupGlucose: backupReading.map { Int($0.glucoseMgDL.rounded()) },
-            backupDate: backupReading?.date
+            secondary: standby?.transmitterID,
+            secondaryReady: secondaryReading != nil,
+            secondaryGlucose: secondaryReading.map { Int($0.glucoseMgDL.rounded()) },
+            secondaryDate: secondaryReading?.date
         )
 
         GlucoseSensorSwitch.remember(transmitterIDs: [state.transmitterID, standby?.transmitterID].compactMap { $0 })
@@ -113,7 +113,7 @@ final class PluginSource: GlucoseSource {
             NightscoutCGMSensors.hasUnannouncedChange = true
             let note = GlucoseSensorSwitch.note(
                 active: state.transmitterID,
-                backup: standby?.transmitterID,
+                secondary: standby?.transmitterID,
                 requestedBy: GlucoseSensorSwitch.requestedBy
             )
             // Kept until Nightscout has it.

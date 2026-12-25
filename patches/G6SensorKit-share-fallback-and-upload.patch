@@ -73,7 +73,7 @@ index d132e31..dfaf41b 100644
              due.insert(.commandDelayed)
          }
 diff --git a/G6SensorKit/G6SensorKit/G6CGMManager.swift b/G6SensorKit/G6SensorKit/G6CGMManager.swift
-index b74401e..df8a283 100644
+index b74401e..b2789af 100644
 --- a/G6SensorKit/G6SensorKit/G6CGMManager.swift
 +++ b/G6SensorKit/G6SensorKit/G6CGMManager.swift
 @@ -95,7 +95,7 @@ public final class G6CGMManager: CGMManager {
@@ -364,7 +364,7 @@ index b74401e..df8a283 100644
          Self.deleteLegacyShareCredentials()
 +        if !state.configuredByAnotherController {
 +            signOutOfShare()
-+            signOutOfBackupShare()
++            signOutOfSecondaryShare()
 +        }
          await delegate?.cgmManagerWantsDeletion(self)
      }
@@ -578,7 +578,7 @@ index b74401e..df8a283 100644
 +    /// Readings go to Dexcom Share through `uploadToShare(_:)`, from the host app, which sends
 +    /// the value it treats as the reading (smoothed, when it smooths).
      private func deliver(_ samples: [NewGlucoseSample]) {
-+        // The host does not read a standby. Its readings go to the backup
++        // The host does not read a standby. Its readings go to the secondary
 +        // Dexcom Share account as the sensor gave them: there is no host
 +        // value for them to take.
 +        guard !isStandby else {
@@ -652,9 +652,9 @@ index b74401e..df8a283 100644
 +    /// receiver serial, and starts uploading while direct mode runs. Throws
 +    /// the service's refusal if the credentials are wrong.
 +    public func signInToShare(_ credentials: G6ShareCredentials, receiverSerial: String) async throws {
-+        // A standby's account is the owner's backup account.
++        // A standby's account is the owner's secondary account.
 +        if let owner = owner {
-+            try await owner.signInToBackupShare(credentials, receiverSerial: receiverSerial)
++            try await owner.signInToSecondaryShare(credentials, receiverSerial: receiverSerial)
 +            return
 +        }
 +
@@ -662,10 +662,10 @@ index b74401e..df8a283 100644
 +            throw G6ShareError.invalidReceiverSerial
 +        }
 +        let current = state
-+        guard !Self.isSameAccount(credentials.username, credentials.server, current.backupShareUsername, current.backupShareServer) else {
++        guard !Self.isSameAccount(credentials.username, credentials.server, current.secondaryShareUsername, current.secondaryShareServer) else {
 +            throw G6ShareError.accountInUse
 +        }
-+        guard serial != current.backupShareReceiverSerial else {
++        guard serial != current.secondaryShareReceiverSerial else {
 +            throw G6ShareError.receiverSerialInUse
 +        }
 +        let client = G6ShareClient(credentials: credentials)
@@ -691,7 +691,7 @@ index b74401e..df8a283 100644
 +    /// upload registers it as the account's device if the service asks.
 +    public func setShareReceiverSerial(_ text: String) throws {
 +        if let owner = owner {
-+            try owner.setBackupShareReceiverSerial(text)
++            try owner.setSecondaryShareReceiverSerial(text)
 +            return
 +        }
 +
@@ -701,7 +701,7 @@ index b74401e..df8a283 100644
 +        guard serial != state.shareReceiverSerial else {
 +            return
 +        }
-+        guard serial != state.backupShareReceiverSerial else {
++        guard serial != state.secondaryShareReceiverSerial else {
 +            throw G6ShareError.receiverSerialInUse
 +        }
 +        mutateState { state in
@@ -715,7 +715,7 @@ index b74401e..df8a283 100644
 +
 +    public func signOutOfShare() {
 +        if let owner = owner {
-+            owner.signOutOfBackupShare()
++            owner.signOutOfSecondaryShare()
 +            return
 +        }
 +
@@ -763,7 +763,7 @@ index b74401e..df8a283 100644
 +        let shareClient: G6ShareClient
 +        if let client = client {
 +            shareClient = client
-+        } else if let credentials = G6ShareCredentialStore(role: isStandby ? .backup : .primary).load() {
++        } else if let credentials = G6ShareCredentialStore(role: isStandby ? .secondary : .primary).load() {
 +            shareClient = G6ShareClient(credentials: credentials)
 +        } else {
 +            // State says signed in but the keychain has nothing, e.g. after a
@@ -810,7 +810,7 @@ index b74401e..df8a283 100644
 +        log.default("Dexcom Share upload started")
 +    }
 +
-+    // MARK: Backup account
++    // MARK: Secondary account
 +
 +    /// The two accounts are the same one: names compare without case, as the service takes them.
 +    private static func isSameAccount(_ username: String, _ server: G6ShareServer, _ otherUsername: String?, _ otherServer: G6ShareServer?) -> Bool {
@@ -824,22 +824,22 @@ index b74401e..df8a283 100644
 +    /// The account stays with the role: when the two transmitters change
 +    /// places, the one the host reads goes on to the primary account and the
 +    /// other to this one.
-+    public var backupShareAccount: (username: String, server: G6ShareServer)? {
-+        guard let username = state.backupShareUsername, let server = state.backupShareServer else {
++    public var secondaryShareAccount: (username: String, server: G6ShareServer)? {
++        guard let username = state.secondaryShareUsername, let server = state.secondaryShareServer else {
 +            return nil
 +        }
 +        return (username, server)
 +    }
 +
-+    /// What the backup uploader last did. Empty with no second transmitter.
-+    public var backupShareUploadStatus: G6ShareUploadStatus {
++    /// What the secondary uploader last did. Empty with no second transmitter.
++    public var secondaryShareUploadStatus: G6ShareUploadStatus {
 +        return standby?.shareUploadStatus ?? G6ShareUploadStatus()
 +    }
 +
 +    /// Verifies the credentials with the service and keeps them for the
 +    /// second transmitter's readings. It can be done before there is a
 +    /// second transmitter: uploads start when one has readings.
-+    public func signInToBackupShare(_ credentials: G6ShareCredentials, receiverSerial: String) async throws {
++    public func signInToSecondaryShare(_ credentials: G6ShareCredentials, receiverSerial: String) async throws {
 +        guard let serial = G6ShareReceiverSerial.normalized(receiverSerial) else {
 +            throw G6ShareError.invalidReceiverSerial
 +        }
@@ -854,61 +854,61 @@ index b74401e..df8a283 100644
 +        try await client.signIn()
 +        // Nothing is saved for a serial the service does not take.
 +        try await client.verifyReceiver(serial: serial)
-+        try G6ShareCredentialStore(role: .backup).save(credentials)
++        try G6ShareCredentialStore(role: .secondary).save(credentials)
 +        mutateState { state in
-+            state.backupShareUsername = credentials.username
-+            state.backupShareServer = credentials.server
-+            state.backupShareReceiverSerial = serial
++            state.secondaryShareUsername = credentials.username
++            state.secondaryShareServer = credentials.server
++            state.secondaryShareReceiverSerial = serial
 +        }
-+        log.default("Signed in to the backup Dexcom Share account (%{public}@)", credentials.server.rawValue)
-+        applyBackupShareToStandby(client: client)
++        log.default("Signed in to the secondary Dexcom Share account (%{public}@)", credentials.server.rawValue)
++        applySecondaryShareToStandby(client: client)
 +    }
 +
-+    public func setBackupShareReceiverSerial(_ text: String) throws {
++    public func setSecondaryShareReceiverSerial(_ text: String) throws {
 +        guard let serial = G6ShareReceiverSerial.normalized(text) else {
 +            throw G6ShareError.invalidReceiverSerial
 +        }
-+        guard serial != state.backupShareReceiverSerial else {
++        guard serial != state.secondaryShareReceiverSerial else {
 +            return
 +        }
 +        guard serial != state.shareReceiverSerial else {
 +            throw G6ShareError.receiverSerialInUse
 +        }
 +        mutateState { state in
-+            state.backupShareReceiverSerial = serial
++            state.secondaryShareReceiverSerial = serial
 +        }
-+        log.default("Backup Dexcom Share receiver serial changed")
-+        applyBackupShareToStandby()
++        log.default("Secondary Dexcom Share receiver serial changed")
++        applySecondaryShareToStandby()
 +    }
 +
-+    public func signOutOfBackupShare() {
-+        guard state.backupShareUsername != nil else {
++    public func signOutOfSecondaryShare() {
++        guard state.secondaryShareUsername != nil else {
 +            return
 +        }
-+        G6ShareCredentialStore(role: .backup).delete()
++        G6ShareCredentialStore(role: .secondary).delete()
 +        mutateState { state in
-+            state.backupShareUsername = nil
-+            state.backupShareServer = nil
-+            state.backupShareReceiverSerial = nil
++            state.secondaryShareUsername = nil
++            state.secondaryShareServer = nil
++            state.secondaryShareReceiverSerial = nil
 +        }
-+        log.default("Signed out of the backup Dexcom Share account")
-+        applyBackupShareToStandby()
++        log.default("Signed out of the secondary Dexcom Share account")
++        applySecondaryShareToStandby()
 +    }
 +
-+    /// Gives the standby the backup account as it is now, and restarts its uploader.
-+    private func applyBackupShareToStandby(client: G6ShareClient? = nil) {
++    /// Gives the standby the secondary account as it is now, and restarts its uploader.
++    private func applySecondaryShareToStandby(client: G6ShareClient? = nil) {
 +        guard let standby = standby else {
 +            return
 +        }
 +        let account = state
 +        standby.lockedShareUploader.value = nil
 +        standby.mutateState { state in
-+            let changed = state.shareUsername != account.backupShareUsername
-+                || state.shareServer != account.backupShareServer
-+                || state.shareReceiverSerial != account.backupShareReceiverSerial
-+            state.shareUsername = account.backupShareUsername
-+            state.shareServer = account.backupShareServer
-+            state.shareReceiverSerial = account.backupShareReceiverSerial
++            let changed = state.shareUsername != account.secondaryShareUsername
++                || state.shareServer != account.secondaryShareServer
++                || state.shareReceiverSerial != account.secondaryShareReceiverSerial
++            state.shareUsername = account.secondaryShareUsername
++            state.shareServer = account.secondaryShareServer
++            state.shareReceiverSerial = account.secondaryShareReceiverSerial
 +            if changed {
 +                state.shareUploadedThrough = nil
 +                state.shareLastUploadAt = nil
@@ -1352,7 +1352,7 @@ index b74401e..df8a283 100644
 +    /// its state, its session with the radio, and its queued commands. What
 +    /// belongs to the role stays: the host's settings, and the Dexcom Share
 +    /// accounts, so the transmitter the host reads always uploads to the
-+    /// primary account and the other to the backup account.
++    /// primary account and the other to the secondary account.
 +    ///
 +    /// - Returns: false when the second transmitter has no current reading
 +    ///   to take over with; nothing changes then.
@@ -1494,7 +1494,7 @@ index b74401e..df8a283 100644
  
  
 diff --git a/G6SensorKit/G6SensorKit/G6CGMManagerState.swift b/G6SensorKit/G6SensorKit/G6CGMManagerState.swift
-index dde21f1..a2b66a8 100644
+index dde21f1..7133383 100644
 --- a/G6SensorKit/G6SensorKit/G6CGMManagerState.swift
 +++ b/G6SensorKit/G6SensorKit/G6CGMManagerState.swift
 @@ -25,6 +25,144 @@ public enum G6SetupStep: String {
@@ -1666,15 +1666,15 @@ index dde21f1..a2b66a8 100644
 +    }
 +
 +    /// The Dexcom Share account for the readings of the other transmitter,
-+    /// when a second one is read: the backup account. Only in the state of
++    /// when a second one is read: the secondary account. Only in the state of
 +    /// the manager the host holds, where it stays while no second transmitter
 +    /// is there. Its password is in the keychain.
-+    public var backupShareUsername: String?
-+    public var backupShareServer: G6ShareServer?
-+    public var backupShareReceiverSerial: String?
++    public var secondaryShareUsername: String?
++    public var secondaryShareServer: G6ShareServer?
++    public var secondaryShareReceiverSerial: String?
 +
-+    public var isBackupShareConfigured: Bool {
-+        backupShareUsername != nil && backupShareServer != nil && backupShareReceiverSerial != nil
++    public var isSecondaryShareConfigured: Bool {
++        secondaryShareUsername != nil && secondaryShareServer != nil && secondaryShareReceiverSerial != nil
 +    }
 +
 +    // MARK: - Reading time
@@ -1714,9 +1714,9 @@ index dde21f1..a2b66a8 100644
 +        shareLastUploadAt = rawValue["shareLastUploadAt"] as? Date
 +        shareLastError = rawValue["shareLastError"] as? String
 +        shareLastErrorAt = rawValue["shareLastErrorAt"] as? Date
-+        backupShareUsername = rawValue["backupShareUsername"] as? String
-+        backupShareServer = (rawValue["backupShareServer"] as? String).flatMap(G6ShareServer.init(rawValue:))
-+        backupShareReceiverSerial = rawValue["backupShareReceiverSerial"] as? String
++        secondaryShareUsername = rawValue["secondaryShareUsername"] as? String
++        secondaryShareServer = (rawValue["secondaryShareServer"] as? String).flatMap(G6ShareServer.init(rawValue:))
++        secondaryShareReceiverSerial = rawValue["secondaryShareReceiverSerial"] as? String
 +        alignsReadingTime = rawValue["alignsReadingTime"] as? Bool ?? true
 +        clockAlignment = (rawValue["clockAlignment"] as? [String: Any]).flatMap(G6ClockAlignmentProgress.init(rawValue:))
 +        clockAlignmentResult = (rawValue["clockAlignmentResult"] as? [String: Any]).flatMap(G6ClockAlignmentResult.init(rawValue:))
@@ -1736,9 +1736,9 @@ index dde21f1..a2b66a8 100644
 +        raw["shareLastUploadAt"] = shareLastUploadAt
 +        raw["shareLastError"] = shareLastError
 +        raw["shareLastErrorAt"] = shareLastErrorAt
-+        raw["backupShareUsername"] = backupShareUsername
-+        raw["backupShareServer"] = backupShareServer?.rawValue
-+        raw["backupShareReceiverSerial"] = backupShareReceiverSerial
++        raw["secondaryShareUsername"] = secondaryShareUsername
++        raw["secondaryShareServer"] = secondaryShareServer?.rawValue
++        raw["secondaryShareReceiverSerial"] = secondaryShareReceiverSerial
 +        if !alignsReadingTime {
 +            raw["alignsReadingTime"] = false
 +        }
@@ -1778,7 +1778,7 @@ index dde21f1..a2b66a8 100644
 +
 +    /// This state as the standby of a manager with `owner`'s state: read
 +    /// directly on the other Bluetooth connection, never by the host, with
-+    /// its readings going to the owner's backup Dexcom Share account.
++    /// its readings going to the owner's secondary Dexcom Share account.
 +    func asStandby(of owner: G6CGMManagerState) -> G6CGMManagerState {
 +        var state = self
 +        state.passiveModeEnabled = false
@@ -1787,17 +1787,17 @@ index dde21f1..a2b66a8 100644
 +        state.radio = owner.radio == 0 ? 1 : 0
 +        state.dosingSince = nil
 +        state.alignsReadingTime = owner.alignsReadingTime
-+        state.backupShareUsername = nil
-+        state.backupShareServer = nil
-+        state.backupShareReceiverSerial = nil
++        state.secondaryShareUsername = nil
++        state.secondaryShareServer = nil
++        state.secondaryShareReceiverSerial = nil
 +
-+        if state.shareUsername != owner.backupShareUsername
-+            || state.shareServer != owner.backupShareServer
-+            || state.shareReceiverSerial != owner.backupShareReceiverSerial
++        if state.shareUsername != owner.secondaryShareUsername
++            || state.shareServer != owner.secondaryShareServer
++            || state.shareReceiverSerial != owner.secondaryShareReceiverSerial
 +        {
-+            state.shareUsername = owner.backupShareUsername
-+            state.shareServer = owner.backupShareServer
-+            state.shareReceiverSerial = owner.backupShareReceiverSerial
++            state.shareUsername = owner.secondaryShareUsername
++            state.shareServer = owner.secondaryShareServer
++            state.shareReceiverSerial = owner.secondaryShareReceiverSerial
 +            state.shareUploadedThrough = nil
 +            state.shareLastUploadAt = nil
 +            state.shareLastError = nil
@@ -1829,9 +1829,9 @@ index dde21f1..a2b66a8 100644
 +        state.shareLastUploadAt = role.shareLastUploadAt
 +        state.shareLastError = role.shareLastError
 +        state.shareLastErrorAt = role.shareLastErrorAt
-+        state.backupShareUsername = role.backupShareUsername
-+        state.backupShareServer = role.backupShareServer
-+        state.backupShareReceiverSerial = role.backupShareReceiverSerial
++        state.secondaryShareUsername = role.secondaryShareUsername
++        state.secondaryShareServer = role.secondaryShareServer
++        state.secondaryShareReceiverSerial = role.secondaryShareReceiverSerial
 +        return state
 +    }
 +
@@ -1849,9 +1849,9 @@ index dde21f1..a2b66a8 100644
 +            && lhs.shareLastUploadAt == rhs.shareLastUploadAt
 +            && lhs.shareLastError == rhs.shareLastError
 +            && lhs.shareLastErrorAt == rhs.shareLastErrorAt
-+            && lhs.backupShareUsername == rhs.backupShareUsername
-+            && lhs.backupShareServer == rhs.backupShareServer
-+            && lhs.backupShareReceiverSerial == rhs.backupShareReceiverSerial
++            && lhs.secondaryShareUsername == rhs.secondaryShareUsername
++            && lhs.secondaryShareServer == rhs.secondaryShareServer
++            && lhs.secondaryShareReceiverSerial == rhs.secondaryShareReceiverSerial
 +            && lhs.alignsReadingTime == rhs.alignsReadingTime
 +            && lhs.clockAlignment == rhs.clockAlignment
 +            && lhs.clockAlignmentResult == rhs.clockAlignmentResult
@@ -1862,7 +1862,7 @@ index dde21f1..a2b66a8 100644
  }
 diff --git a/G6SensorKit/G6SensorKit/G6ShareUpload.swift b/G6SensorKit/G6SensorKit/G6ShareUpload.swift
 new file mode 100644
-index 0000000..ba17547
+index 0000000..7a79d7d
 --- /dev/null
 +++ b/G6SensorKit/G6SensorKit/G6ShareUpload.swift
 @@ -0,0 +1,662 @@
@@ -1977,9 +1977,9 @@ index 0000000..ba17547
 +        case .invalidReceiverSerial:
 +            return LocalizedString("Enter the serial number of a Dexcom receiver: 6 to 20 letters and digits.", comment: "Share error: receiver serial not valid")
 +        case .accountInUse:
-+            return LocalizedString("This Dexcom account already gets the readings of the other sensor. Use a different account.", comment: "Share error: the primary and the backup account are the same")
++            return LocalizedString("This Dexcom account already gets the readings of the other sensor. Use a different account.", comment: "Share error: the primary and the secondary account are the same")
 +        case .receiverSerialInUse:
-+            return LocalizedString("This receiver serial number is used for the other Dexcom account. Each account needs its own number.", comment: "Share error: the primary and the backup account have the same receiver serial")
++            return LocalizedString("This receiver serial number is used for the other Dexcom account. Each account needs its own number.", comment: "Share error: the primary and the secondary account have the same receiver serial")
 +        }
 +    }
 +}
@@ -2077,7 +2077,7 @@ index 0000000..ba17547
 +/// the host reads, or the one for the readings of a second transmitter.
 +public enum G6ShareAccountRole: String {
 +    case primary
-+    case backup
++    case secondary
 +}
 +
 +/// Keeps a Share password in the keychain. Only the username, server and
@@ -2097,7 +2097,7 @@ index 0000000..ba17547
 +    private var keychainAccount: String {
 +        switch role {
 +        case .primary: return G6ShareCredentialStore.account
-+        case .backup: return G6ShareCredentialStore.account + ".backup"
++        case .secondary: return G6ShareCredentialStore.account + ".secondary"
 +        }
 +    }
 +
@@ -2529,7 +2529,7 @@ index 0000000..ba17547
 +    }
 +}
 diff --git a/G6SensorKit/G6SensorKitUI/G6UICoordinator.swift b/G6SensorKit/G6SensorKitUI/G6UICoordinator.swift
-index b91e6ae..4166cc3 100644
+index b91e6ae..771bcaa 100644
 --- a/G6SensorKit/G6SensorKitUI/G6UICoordinator.swift
 +++ b/G6SensorKit/G6SensorKitUI/G6UICoordinator.swift
 @@ -32,6 +32,8 @@ enum G6UIScreen {
@@ -2537,7 +2537,7 @@ index b91e6ae..4166cc3 100644
      case batteryDetails
      case sensorLifeSettings
 +    case shareUpload
-+    case backupShareUpload
++    case secondaryShareUpload
  
      /// Persisted resume marker for onboarding screens.
      var setupStep: G6SetupStep? {
@@ -2687,7 +2687,7 @@ index b91e6ae..4166cc3 100644
                          toBatteryDetails: { [weak self] in self?.navigateTo(.batteryDetails) },
                          toSensorLifeSettings: { [weak self] in self?.navigateTo(.sensorLifeSettings) },
 +                        toShareUpload: { [weak self] in self?.navigateTo(.shareUpload) },
-+                        toBackupShareUpload: { [weak self] in self?.navigateTo(.backupShareUpload) },
++                        toSecondaryShareUpload: { [weak self] in self?.navigateTo(.secondaryShareUpload) },
                          toPlacementGuide: { [weak self] in self?.navigateTo(.placementGuide) },
 +                        toStandby: { [weak self] in self?.presentStandby() },
                          didRequestDeletion: { [weak self] in self?.deleteCGM() },
@@ -2718,13 +2718,13 @@ index b91e6ae..4166cc3 100644
 +                title: LocalizedString("Primary Account", comment: "Navigation title for the primary Share account")
 +            )
 +
-+        case .backupShareUpload:
++        case .secondaryShareUpload:
 +            guard let cgmManager = cgmManager else {
 +                return UIViewController()
 +            }
 +            return hostingController(
-+                rootView: G6ShareUploadSettingsView(cgmManager: cgmManager, role: .backup),
-+                title: LocalizedString("Secondary Account", comment: "Navigation title for the backup Share account")
++                rootView: G6ShareUploadSettingsView(cgmManager: cgmManager, role: .secondary),
++                title: LocalizedString("Secondary Account", comment: "Navigation title for the secondary Share account")
 +            )
 +        }
 +    }
@@ -2795,7 +2795,7 @@ index b91e6ae..4166cc3 100644
 +    }
 +}
 diff --git a/G6SensorKit/G6SensorKitUI/Views/G6DetailViews.swift b/G6SensorKit/G6SensorKitUI/Views/G6DetailViews.swift
-index 9f530d6..fd0bd24 100644
+index 9f530d6..ec4282e 100644
 --- a/G6SensorKit/G6SensorKitUI/Views/G6DetailViews.swift
 +++ b/G6SensorKit/G6SensorKitUI/Views/G6DetailViews.swift
 @@ -588,6 +588,14 @@ struct G6TransmitterDetailsView: View {
@@ -2916,7 +2916,7 @@ index 9f530d6..fd0bd24 100644
 +    let cgmManager: G6CGMManager
 +
 +    /// The primary account, for the sensor the app loops from, or the
-+    /// backup account, for a second sensor.
++    /// secondary account, for a second sensor.
 +    let role: G6ShareAccountRole
 +
 +    @Published private(set) var state: G6CGMManagerState
@@ -2926,48 +2926,48 @@ index 9f530d6..fd0bd24 100644
 +        self.cgmManager = cgmManager
 +        self.role = role
 +        state = cgmManager.state
-+        status = role == .primary ? cgmManager.shareUploadStatus : cgmManager.backupShareUploadStatus
++        status = role == .primary ? cgmManager.shareUploadStatus : cgmManager.secondaryShareUploadStatus
 +        cgmManager.addStateObserver(self)
 +    }
 +
 +    func g6CGMManagerDidUpdateState(_ manager: G6CGMManager) {
 +        DispatchQueue.main.async {
 +            self.state = self.cgmManager.state
-+            self.status = self.role == .primary ? self.cgmManager.shareUploadStatus : self.cgmManager.backupShareUploadStatus
++            self.status = self.role == .primary ? self.cgmManager.shareUploadStatus : self.cgmManager.secondaryShareUploadStatus
 +        }
 +    }
 +
 +    // MARK: The account of this screen
 +
 +    var username: String? {
-+        role == .primary ? state.shareUsername : state.backupShareUsername
++        role == .primary ? state.shareUsername : state.secondaryShareUsername
 +    }
 +
 +    var server: G6ShareServer? {
-+        role == .primary ? state.shareServer : state.backupShareServer
++        role == .primary ? state.shareServer : state.secondaryShareServer
 +    }
 +
 +    var receiverSerial: String? {
-+        role == .primary ? state.shareReceiverSerial : state.backupShareReceiverSerial
++        role == .primary ? state.shareReceiverSerial : state.secondaryShareReceiverSerial
 +    }
 +
 +    /// As the manager has it now, not as last published.
 +    var savedReceiverSerial: String? {
 +        let current = cgmManager.state
-+        return role == .primary ? current.shareReceiverSerial : current.backupShareReceiverSerial
++        return role == .primary ? current.shareReceiverSerial : current.secondaryShareReceiverSerial
 +    }
 +
-+    /// The backup account has nothing to upload until a second sensor is read.
++    /// The secondary account has nothing to upload until a second sensor is read.
 +    var isWaitingForSecondSensor: Bool {
-+        role == .backup && cgmManager.standby == nil
++        role == .secondary && cgmManager.standby == nil
 +    }
 +
 +    func signIn(_ credentials: G6ShareCredentials, receiverSerial: String) async throws {
 +        switch role {
 +        case .primary:
 +            try await cgmManager.signInToShare(credentials, receiverSerial: receiverSerial)
-+        case .backup:
-+            try await cgmManager.signInToBackupShare(credentials, receiverSerial: receiverSerial)
++        case .secondary:
++            try await cgmManager.signInToSecondaryShare(credentials, receiverSerial: receiverSerial)
 +        }
 +    }
 +
@@ -2975,8 +2975,8 @@ index 9f530d6..fd0bd24 100644
 +        switch role {
 +        case .primary:
 +            try cgmManager.setShareReceiverSerial(text)
-+        case .backup:
-+            try cgmManager.setBackupShareReceiverSerial(text)
++        case .secondary:
++            try cgmManager.setSecondaryShareReceiverSerial(text)
 +        }
 +    }
 +
@@ -2984,8 +2984,8 @@ index 9f530d6..fd0bd24 100644
 +        switch role {
 +        case .primary:
 +            cgmManager.signOutOfShare()
-+        case .backup:
-+            cgmManager.signOutOfBackupShare()
++        case .secondary:
++            cgmManager.signOutOfSecondaryShare()
 +        }
 +    }
 +}
@@ -3069,11 +3069,11 @@ index 9f530d6..fd0bd24 100644
 +            VStack(alignment: .leading, spacing: 8) {
 +                Text(viewModel.role == .primary
 +                     ? String(format: LocalizedString("%1$@ can send readings to Dexcom Share, so followers keep seeing your glucose in the Dexcom Follow app while %1$@ connects to the transmitter directly.", comment: "Share upload explanation (1: app name)"), appName)
-+                     : String(format: LocalizedString("When %1$@ reads a second sensor, it can send the readings of that sensor to a second Dexcom account. The sensor %1$@ loops from always uploads to the primary account. When you switch sensors, the sensors change accounts.", comment: "Backup Share account explanation (1: app name)"), appName))
++                     : String(format: LocalizedString("When %1$@ reads a second sensor, it can send the readings of that sensor to a second Dexcom account. The sensor %1$@ loops from always uploads to the primary account. When you switch sensors, the sensors change accounts.", comment: "Secondary Share account explanation (1: app name)"), appName))
 +                    .fixedSize(horizontal: false, vertical: true)
 +                Text(viewModel.role == .primary
 +                     ? LocalizedString("Sign in with the Dexcom account your followers follow. The password is kept in the keychain on this phone only.", comment: "Share upload: which account, where the password goes")
-+                     : LocalizedString("Sign in with a different Dexcom account than the primary one, and use a different receiver serial number. The password is kept in the keychain on this phone only.", comment: "Backup Share account: which account, where the password goes"))
++                     : LocalizedString("Sign in with a different Dexcom account than the primary one, and use a different receiver serial number. The password is kept in the keychain on this phone only.", comment: "Secondary Share account: which account, where the password goes"))
 +                    .font(.footnote)
 +                    .foregroundColor(.secondary)
 +                    .fixedSize(horizontal: false, vertical: true)
@@ -3189,7 +3189,7 @@ index 9f530d6..fd0bd24 100644
 +                    }
 +                }
 +            } else if viewModel.isWaitingForSecondSensor {
-+                Text(LocalizedString("Uploads start when a second sensor has readings.", comment: "Backup Dexcom Share status with no second sensor"))
++                Text(LocalizedString("Uploads start when a second sensor has readings.", comment: "Secondary Dexcom Share status with no second sensor"))
 +                    .foregroundColor(.secondary)
 +            } else if viewModel.status.lastUploadAt == nil, !viewModel.state.passiveModeEnabled {
 +                Text(LocalizedString("Waiting for the first reading to upload.", comment: "Dexcom Share status before the first upload"))
@@ -3379,7 +3379,7 @@ index e8c9da8..0ef592c 100644
                          Text(LocalizedString("Readings appear when they arrive from the transmitter, about every 5 minutes.", comment: "Explanation shown once warm-up has completed"))
                      } else {
 diff --git a/G6SensorKit/G6SensorKitUI/Views/G6SettingsView.swift b/G6SensorKit/G6SensorKitUI/Views/G6SettingsView.swift
-index 70c885a..dd7a80a 100644
+index 70c885a..53c1d5f 100644
 --- a/G6SensorKit/G6SensorKitUI/Views/G6SettingsView.swift
 +++ b/G6SensorKit/G6SensorKitUI/Views/G6SettingsView.swift
 @@ -23,27 +23,40 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
@@ -3387,7 +3387,7 @@ index 70c885a..dd7a80a 100644
      let toBatteryDetails: () -> Void
      let toSensorLifeSettings: () -> Void
 +    let toShareUpload: () -> Void
-+    let toBackupShareUpload: () -> Void
++    let toSecondaryShareUpload: () -> Void
      let toPlacementGuide: () -> Void
 +    let toStandby: () -> Void
      let didRequestDeletion: () -> Void
@@ -3404,7 +3404,7 @@ index 70c885a..dd7a80a 100644
          toBatteryDetails: @escaping () -> Void,
          toSensorLifeSettings: @escaping () -> Void,
 +        toShareUpload: @escaping () -> Void,
-+        toBackupShareUpload: @escaping () -> Void,
++        toSecondaryShareUpload: @escaping () -> Void,
          toPlacementGuide: @escaping () -> Void,
 +        toStandby: @escaping () -> Void,
          didRequestDeletion: @escaping () -> Void,
@@ -3417,7 +3417,7 @@ index 70c885a..dd7a80a 100644
          self.toBatteryDetails = toBatteryDetails
          self.toSensorLifeSettings = toSensorLifeSettings
 +        self.toShareUpload = toShareUpload
-+        self.toBackupShareUpload = toBackupShareUpload
++        self.toSecondaryShareUpload = toSecondaryShareUpload
          self.toPlacementGuide = toPlacementGuide
 +        self.toStandby = toStandby
          self.didRequestDeletion = didRequestDeletion
@@ -3656,9 +3656,9 @@ index 70c885a..dd7a80a 100644
 +            )
 +            navRow(
 +                LocalizedString("Secondary Account", comment: "Row to the Dexcom Share account for the second sensor"),
-+                value: backupShareUploadValue,
++                value: secondaryShareUploadValue,
 +                valueColor: viewModel.standbyState?.shareLastError != nil ? guidanceColors.critical : nil,
-+                action: viewModel.toBackupShareUpload
++                action: viewModel.toSecondaryShareUpload
 +            )
 +        } header: {
 +            Text(LocalizedString("Dexcom Share", comment: "Settings section: Dexcom Share"))
@@ -3667,12 +3667,12 @@ index 70c885a..dd7a80a 100644
 +        }
 +    }
 +
-+    private var backupShareUploadValue: String {
-+        guard viewModel.state.isBackupShareConfigured else {
++    private var secondaryShareUploadValue: String {
++        guard viewModel.state.isSecondaryShareConfigured else {
 +            return LocalizedString("Off", comment: "Value when Share upload is off")
 +        }
 +        guard let standby = viewModel.standbyState else {
-+            return LocalizedString("Ready", comment: "Value when the backup Share account is set and no second sensor is read")
++            return LocalizedString("Ready", comment: "Value when the secondary Share account is set and no second sensor is read")
 +        }
 +        if standby.shareLastError != nil {
 +            return LocalizedString("Problem", comment: "Value when Share upload has a problem")

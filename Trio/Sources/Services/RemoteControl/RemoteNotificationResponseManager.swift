@@ -57,7 +57,7 @@ struct RemoteSensorSwapStatus: Encodable, Equatable, Sendable {
     /// Transmitter ID of the sensor Trio loops from.
     let active: String
     /// Transmitter ID of the second sensor. Nil when Trio reads one sensor only.
-    let backup: String?
+    let secondary: String?
     /// Whether this command changed the sensor Trio loops from.
     let swapped: Bool
 }

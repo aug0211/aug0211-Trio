@@ -112,13 +112,13 @@ import Testing
         UserDefaults.standard.removeObject(forKey: "GlucoseSensorSwitch.transmitterIDs")
     }
 
-    @Test("The note for followers names the sensor in use, the backup, and who asked") func note() {
+    @Test("The note for followers names the sensor in use, the secondary, and who asked") func note() {
         #expect(
-            GlucoseSensorSwitch.note(active: "8LW6JL", backup: "8L4CWX", requestedBy: "Dad")
+            GlucoseSensorSwitch.note(active: "8LW6JL", secondary: "8L4CWX", requestedBy: "Dad")
                 == "CGM sensor changed remotely by Dad: Trio now loops from transmitter 8LW6JL. Transmitter 8L4CWX is the secondary sensor."
         )
         #expect(
-            GlucoseSensorSwitch.note(active: "8LW6JL", backup: nil, requestedBy: nil)
+            GlucoseSensorSwitch.note(active: "8LW6JL", secondary: nil, requestedBy: nil)
                 == "CGM sensor changed in Trio: Trio now loops from transmitter 8LW6JL."
         )
     }
@@ -166,12 +166,12 @@ import Testing
             commandId: "w1",
             mealId: nil,
             result: nil,
-            sensors: RemoteSensorSwapStatus(active: "8LW6JL", backup: "8L4CWX", swapped: true)
+            sensors: RemoteSensorSwapStatus(active: "8LW6JL", secondary: "8L4CWX", swapped: true)
         )
         let json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)) as? [String: Any])
         let sensors = try #require(json["sensors"] as? [String: Any])
         #expect(sensors["active"] as? String == "8LW6JL")
-        #expect(sensors["backup"] as? String == "8L4CWX")
+        #expect(sensors["secondary"] as? String == "8L4CWX")
         #expect(sensors["swapped"] as? Bool == true)
         #expect(json["smoothing"] == nil)
 
@@ -190,48 +190,48 @@ import Testing
 
     @Test("Followers are told about the second sensor only while its reading is current") func deviceStatus() {
         let read = Date(timeIntervalSince1970: 1_800_000_000)
-        let sensors = NightscoutCGMSensors(active: "8L4CWX", backup: "8LW6JL", backupReady: true, backupGlucose: 151, backupDate: read)
+        let sensors = NightscoutCGMSensors(active: "8L4CWX", secondary: "8LW6JL", secondaryReady: true, secondaryGlucose: 151, secondaryDate: read)
 
         #expect(sensors.checked(at: read.addingTimeInterval(6 * 60)) == sensors)
 
         let later = sensors.checked(at: read.addingTimeInterval(12 * 60))
-        #expect(!later.backupReady)
-        #expect(later.backupGlucose == nil)
-        #expect(later.backupDate == nil)
+        #expect(!later.secondaryReady)
+        #expect(later.secondaryGlucose == nil)
+        #expect(later.secondaryDate == nil)
         #expect(later.active == "8L4CWX")
-        #expect(later.backup == "8LW6JL")
+        #expect(later.secondary == "8LW6JL")
 
-        let none = NightscoutCGMSensors(active: "8L4CWX", backup: "8LW6JL", backupReady: false, backupGlucose: nil, backupDate: nil)
+        let none = NightscoutCGMSensors(active: "8L4CWX", secondary: "8LW6JL", secondaryReady: false, secondaryGlucose: nil, secondaryDate: nil)
         #expect(none.checked(at: read) == none)
     }
 
     @Test("Followers are always told which sensor Trio loops from, with or without a second one") func activeAlways() throws {
         let since = Date(timeIntervalSince1970: 1_800_000_000)
-        let alone = NightscoutCGMSensors(active: "8L4CWX", backupReady: false)
+        let alone = NightscoutCGMSensors(active: "8L4CWX", secondaryReady: false)
         #expect(alone.checked(at: since) == alone)
 
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .secondsSince1970
         let aloneJSON = try #require(JSONSerialization.jsonObject(with: encoder.encode(alone)) as? [String: Any])
         #expect(aloneJSON["active"] as? String == "8L4CWX")
-        #expect(aloneJSON["backupReady"] as? Bool == false)
-        #expect(aloneJSON["backup"] == nil)
+        #expect(aloneJSON["secondaryReady"] as? Bool == false)
+        #expect(aloneJSON["secondary"] == nil)
         #expect(aloneJSON["activeSince"] == nil)
-        #expect(aloneJSON["backupGlucose"] == nil)
+        #expect(aloneJSON["secondaryGlucose"] == nil)
 
         let pair = NightscoutCGMSensors(
             active: "8LW6JL",
             activeSince: since,
-            backup: "8L4CWX",
-            backupReady: true,
-            backupGlucose: 151,
-            backupDate: since.addingTimeInterval(60)
+            secondary: "8L4CWX",
+            secondaryReady: true,
+            secondaryGlucose: 151,
+            secondaryDate: since.addingTimeInterval(60)
         )
         let pairJSON = try #require(JSONSerialization.jsonObject(with: encoder.encode(pair)) as? [String: Any])
         #expect(pairJSON["active"] as? String == "8LW6JL")
-        #expect(pairJSON["backup"] as? String == "8L4CWX")
-        #expect(pairJSON["backupReady"] as? Bool == true)
-        #expect(pairJSON["backupGlucose"] as? Int == 151)
+        #expect(pairJSON["secondary"] as? String == "8L4CWX")
+        #expect(pairJSON["secondaryReady"] as? Bool == true)
+        #expect(pairJSON["secondaryGlucose"] as? Int == 151)
         #expect(pairJSON["activeSince"] as? Double == 1_800_000_000)
         #expect(pairJSON["activeSessionStart"] == nil)
     }

@@ -34,7 +34,7 @@ struct OpenAPSStatus: JSON {
 /// transmitter when two are read. In every device status, so followers can always say which sensor is in use,
 /// offer the `swap_sensor` remote command, and say what it would do.
 struct NightscoutCGMSensors: JSON, Equatable {
-    /// How old the backup's last reading may be for the backup to take over.
+    /// How old the secondary's last reading may be for the secondary to take over.
     static let currentReadingAge: TimeInterval = 11 * 60
 
     /// Transmitter ID of the sensor Trio loops from.
@@ -45,20 +45,20 @@ struct NightscoutCGMSensors: JSON, Equatable {
     /// Sensor Start, which is the other sensor's after a change back. Left out with no session.
     var activeSessionStart: Date?
     /// Transmitter ID of the second sensor. Left out when Trio reads one sensor.
-    var backup: String?
+    var secondary: String?
     /// Whether the second sensor has a current reading. `swap_sensor` is refused without one.
-    var backupReady: Bool
+    var secondaryReady: Bool
     /// The second sensor's last reading in mg/dL, as the sensor gave it, and when. Left out while it has none.
-    var backupGlucose: Int?
-    var backupDate: Date?
+    var secondaryGlucose: Int?
+    var secondaryDate: Date?
 
     /// This, as it is true at `now`: a reading that has grown old since is no longer current.
     func checked(at now: Date) -> NightscoutCGMSensors {
-        guard let backupDate, now.timeIntervalSince(backupDate) < Self.currentReadingAge else {
+        guard let secondaryDate, now.timeIntervalSince(secondaryDate) < Self.currentReadingAge else {
             var checked = self
-            checked.backupReady = false
-            checked.backupGlucose = nil
-            checked.backupDate = nil
+            checked.secondaryReady = false
+            checked.secondaryGlucose = nil
+            checked.secondaryDate = nil
             return checked
         }
         return self
