@@ -2529,7 +2529,7 @@ index 0000000..ba17547
 +    }
 +}
 diff --git a/G6SensorKit/G6SensorKitUI/G6UICoordinator.swift b/G6SensorKit/G6SensorKitUI/G6UICoordinator.swift
-index b91e6ae..5b3e5f8 100644
+index b91e6ae..b524c7a 100644
 --- a/G6SensorKit/G6SensorKitUI/G6UICoordinator.swift
 +++ b/G6SensorKit/G6SensorKitUI/G6UICoordinator.swift
 @@ -32,6 +32,8 @@ enum G6UIScreen {
@@ -2724,7 +2724,7 @@ index b91e6ae..5b3e5f8 100644
 +            }
 +            return hostingController(
 +                rootView: G6ShareUploadSettingsView(cgmManager: cgmManager, role: .backup),
-+                title: LocalizedString("Backup Account", comment: "Navigation title for the backup Share account")
++                title: LocalizedString("Secondary Account", comment: "Navigation title for the backup Share account")
 +            )
 +        }
 +    }
@@ -3379,7 +3379,7 @@ index e8c9da8..0ef592c 100644
                          Text(LocalizedString("Readings appear when they arrive from the transmitter, about every 5 minutes.", comment: "Explanation shown once warm-up has completed"))
                      } else {
 diff --git a/G6SensorKit/G6SensorKitUI/Views/G6SettingsView.swift b/G6SensorKit/G6SensorKitUI/Views/G6SettingsView.swift
-index 70c885a..f160203 100644
+index 70c885a..9950b3f 100644
 --- a/G6SensorKit/G6SensorKitUI/Views/G6SettingsView.swift
 +++ b/G6SensorKit/G6SensorKitUI/Views/G6SettingsView.swift
 @@ -23,27 +23,40 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
@@ -3655,7 +3655,7 @@ index 70c885a..f160203 100644
 +                action: viewModel.toShareUpload
 +            )
 +            navRow(
-+                LocalizedString("Backup Account", comment: "Row to the Dexcom Share account for the second sensor"),
++                LocalizedString("Secondary Account", comment: "Row to the Dexcom Share account for the second sensor"),
 +                value: backupShareUploadValue,
 +                valueColor: viewModel.standbyState?.shareLastError != nil ? guidanceColors.critical : nil,
 +                action: viewModel.toBackupShareUpload
@@ -3663,7 +3663,7 @@ index 70c885a..f160203 100644
 +        } header: {
 +            Text(LocalizedString("Dexcom Share", comment: "Settings section: Dexcom Share"))
 +        } footer: {
-+            Text(LocalizedString("Lets followers see your readings in the Dexcom Follow app. The sensor the app loops from uploads to the primary account. A second sensor uploads to the backup account. When you switch sensors, the accounts stay the same.", comment: "Footer of the Dexcom Share settings section"))
++            Text(LocalizedString("Lets followers see your readings in the Dexcom Follow app. The sensor the app loops from uploads to the primary account. A second sensor uploads to the secondary account. When you switch sensors, the accounts stay the same.", comment: "Footer of the Dexcom Share settings section"))
 +        }
 +    }
 +
