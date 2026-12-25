@@ -115,7 +115,7 @@ import Testing
     @Test("The note for followers names the sensor in use, the backup, and who asked") func note() {
         #expect(
             GlucoseSensorSwitch.note(active: "8LW6JL", backup: "8L4CWX", requestedBy: "Dad")
-                == "CGM sensor changed remotely by Dad: Trio now loops from transmitter 8LW6JL. Transmitter 8L4CWX is the backup."
+                == "CGM sensor changed remotely by Dad: Trio now loops from transmitter 8LW6JL. Transmitter 8L4CWX is the secondary sensor."
         )
         #expect(
             GlucoseSensorSwitch.note(active: "8LW6JL", backup: nil, requestedBy: nil)

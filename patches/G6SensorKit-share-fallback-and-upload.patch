@@ -2529,7 +2529,7 @@ index 0000000..ba17547
 +    }
 +}
 diff --git a/G6SensorKit/G6SensorKitUI/G6UICoordinator.swift b/G6SensorKit/G6SensorKitUI/G6UICoordinator.swift
-index b91e6ae..b524c7a 100644
+index b91e6ae..4166cc3 100644
 --- a/G6SensorKit/G6SensorKitUI/G6UICoordinator.swift
 +++ b/G6SensorKit/G6SensorKitUI/G6UICoordinator.swift
 @@ -32,6 +32,8 @@ enum G6UIScreen {
@@ -2700,7 +2700,7 @@ index b91e6ae..b524c7a 100644
 -                title: LocalizedString("Dexcom G6 / ONE", comment: "Navigation title for settings")
 +                title: standbyOwner == nil
 +                    ? LocalizedString("Dexcom G6 / ONE", comment: "Navigation title for settings")
-+                    : LocalizedString("Backup Sensor", comment: "Navigation title for the settings of the second transmitter")
++                    : LocalizedString("Secondary Sensor", comment: "Navigation title for the settings of the second transmitter")
              )
  
          case .transmitterDetails:
@@ -3379,7 +3379,7 @@ index e8c9da8..0ef592c 100644
                          Text(LocalizedString("Readings appear when they arrive from the transmitter, about every 5 minutes.", comment: "Explanation shown once warm-up has completed"))
                      } else {
 diff --git a/G6SensorKit/G6SensorKitUI/Views/G6SettingsView.swift b/G6SensorKit/G6SensorKitUI/Views/G6SettingsView.swift
-index 70c885a..9950b3f 100644
+index 70c885a..dd7a80a 100644
 --- a/G6SensorKit/G6SensorKitUI/Views/G6SettingsView.swift
 +++ b/G6SensorKit/G6SensorKitUI/Views/G6SettingsView.swift
 @@ -23,27 +23,40 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
@@ -3484,7 +3484,7 @@ index 70c885a..9950b3f 100644
 +            if viewModel.isStandby {
 +                Section {
 +                    Text(String(
-+                        format: LocalizedString("This is the backup sensor, on transmitter %1$@. The app loops from transmitter %2$@. It reads this sensor too, and loops from it only after you switch.", comment: "Note at the top of the second transmitter's settings (1: this transmitter's ID, 2: the ID of the transmitter the app loops from)"),
++                        format: LocalizedString("This is the secondary sensor, on transmitter %1$@. The app loops from transmitter %2$@. It reads this sensor too, and loops from it only after you switch.", comment: "Note at the top of the second transmitter's settings (1: this transmitter's ID, 2: the ID of the transmitter the app loops from)"),
 +                        viewModel.state.transmitterID,
 +                        viewModel.loopingTransmitterID ?? "-"
 +                    ))
@@ -3557,7 +3557,7 @@ index 70c885a..9950b3f 100644
 +            )
 +            if let standby = viewModel.standbyState {
 +                navRow(
-+                    LocalizedString("Backup Sensor", comment: "Row to the second transmitter"),
++                    LocalizedString("Secondary Sensor", comment: "Row to the second transmitter"),
 +                    value: standby.transmitterID + " · " + standbySummary(standby),
 +                    action: viewModel.toStandby
 +                )
@@ -3631,7 +3631,7 @@ index 70c885a..9950b3f 100644
 +        let other = standby.latestReading.map(glucoseText) ?? noReading
 +        let this = viewModel.displayedReading.map(glucoseText) ?? noReading
 +        return String(
-+            format: LocalizedString("Now the app loops from transmitter %1$@ (%2$@). After the switch it loops from transmitter %3$@ (%4$@), and transmitter %1$@ is the backup. Looping pauses until the new sensor gives two readings.", comment: "Confirmation message for switching sensors (1: ID of the transmitter in use, 2: its glucose, 3: ID of the other transmitter, 4: its glucose)"),
++            format: LocalizedString("Now the app loops from transmitter %1$@ (%2$@). After the switch it loops from transmitter %3$@ (%4$@), and transmitter %1$@ is the secondary sensor. Looping pauses until the new sensor gives two readings.", comment: "Confirmation message for switching sensors (1: ID of the transmitter in use, 2: its glucose, 3: ID of the other transmitter, 4: its glucose)"),
 +            viewModel.state.transmitterID, this, standby.transmitterID, other
 +        )
 +    }

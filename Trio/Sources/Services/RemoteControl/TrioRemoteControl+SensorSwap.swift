@@ -76,7 +76,7 @@ extension TrioRemoteControl {
         await logSuccess(
             "Remote sensor swap: now looping from transmitter \(other); \(active) is the second sensor. \(payload.humanReadableDescription())",
             payload: payload,
-            customNotificationMessage: "Trio now loops from the sensor on transmitter \(other). Looping pauses until it gives two readings. Transmitter \(active) is the backup.",
+            customNotificationMessage: "Trio now loops from the sensor on transmitter \(other). Looping pauses until it gives two readings. Transmitter \(active) is the secondary sensor.",
             sensors: status(swapped: true)
         )
     }

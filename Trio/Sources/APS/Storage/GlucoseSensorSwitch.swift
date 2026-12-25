@@ -97,7 +97,7 @@ enum GlucoseSensorSwitch {
     /// The change in a sentence, for a Nightscout note.
     static func note(active: String, backup: String?, requestedBy: String?) -> String {
         let how = requestedBy.map { "remotely by \($0)" } ?? "in Trio"
-        let rest = backup.map { " Transmitter \($0) is the backup." } ?? ""
+        let rest = backup.map { " Transmitter \($0) is the secondary sensor." } ?? ""
         return "CGM sensor changed \(how): Trio now loops from transmitter \(active).\(rest)"
     }
 
