@@ -73,7 +73,7 @@ index d132e31..dfaf41b 100644
              due.insert(.commandDelayed)
          }
 diff --git a/G6SensorKit/G6SensorKit/G6CGMManager.swift b/G6SensorKit/G6SensorKit/G6CGMManager.swift
-index b74401e..3a97dcc 100644
+index b74401e..df8a283 100644
 --- a/G6SensorKit/G6SensorKit/G6CGMManager.swift
 +++ b/G6SensorKit/G6SensorKit/G6CGMManager.swift
 @@ -95,7 +95,7 @@ public final class G6CGMManager: CGMManager {
@@ -623,7 +623,7 @@ index b74401e..3a97dcc 100644
      /// Stable across live and backfill delivery of the same reading: the
      /// transmitter-relative timestamp is the same in both paths.
      private func syncIdentifier(for glucose: Glucose) -> String {
-@@ -1167,12 +1419,324 @@ extension G6CGMManager: TransmitterSessionDelegate {
+@@ -1167,12 +1419,328 @@ extension G6CGMManager: TransmitterSessionDelegate {
  }
  
  
@@ -670,6 +670,8 @@ index b74401e..3a97dcc 100644
 +        }
 +        let client = G6ShareClient(credentials: credentials)
 +        try await client.signIn()
++        // Nothing is saved for a serial the service does not take.
++        try await client.verifyReceiver(serial: serial)
 +        try G6ShareCredentialStore(role: .primary).save(credentials)
 +        lockedShareUploader.value = nil
 +        mutateState { state in
@@ -850,6 +852,8 @@ index b74401e..3a97dcc 100644
 +        }
 +        let client = G6ShareClient(credentials: credentials)
 +        try await client.signIn()
++        // Nothing is saved for a serial the service does not take.
++        try await client.verifyReceiver(serial: serial)
 +        try G6ShareCredentialStore(role: .backup).save(credentials)
 +        mutateState { state in
 +            state.backupShareUsername = credentials.username
@@ -949,7 +953,7 @@ index b74401e..3a97dcc 100644
              return nil
          }
  
-@@ -1222,6 +1786,10 @@ extension G6CGMManager: TransmitterCommandSource {
+@@ -1222,6 +1790,10 @@ extension G6CGMManager: TransmitterCommandSource {
      }
  
      public func transmitterSession(_ session: any TransmitterSessioning, didFail command: Command, with error: Error) {
@@ -960,7 +964,7 @@ index b74401e..3a97dcc 100644
          log.error("Command failed: %{public}@ — %{public}@", String(describing: command), String(describing: error))
  
          // Not retried, whatever the command: by the next connection a stop
-@@ -1262,6 +1830,10 @@ extension G6CGMManager: TransmitterCommandSource {
+@@ -1262,6 +1834,10 @@ extension G6CGMManager: TransmitterCommandSource {
      }
  
      public func transmitterSession(_ session: any TransmitterSessioning, didComplete command: Command, response: TransmitterRxMessage?) {
@@ -971,7 +975,7 @@ index b74401e..3a97dcc 100644
          log.default("Command completed: %{public}@", String(describing: command))
          lockedInFlightCommand.mutate { $0 = nil }
  
-@@ -1298,6 +1870,517 @@ extension G6CGMManager: TransmitterCommandSource {
+@@ -1298,6 +1874,517 @@ extension G6CGMManager: TransmitterCommandSource {
              break
          }
      }
@@ -1858,10 +1862,10 @@ index dde21f1..a2b66a8 100644
  }
 diff --git a/G6SensorKit/G6SensorKit/G6ShareUpload.swift b/G6SensorKit/G6SensorKit/G6ShareUpload.swift
 new file mode 100644
-index 0000000..ffa9f9e
+index 0000000..ba17547
 --- /dev/null
 +++ b/G6SensorKit/G6SensorKit/G6ShareUpload.swift
-@@ -0,0 +1,650 @@
+@@ -0,0 +1,662 @@
 +//
 +//  G6ShareUpload.swift
 +//  G6SensorKit
@@ -2225,6 +2229,18 @@ index 0000000..ffa9f9e
 +            "Publisher/ReplacePublisherAccountMonitoredReceiver",
 +            query: ["sessionId": sessionId, "serialNumber": serial]
 +        )
++    }
++
++    /// Asks the service to take `serial` as the account's device, as the
++    /// first upload would: at sign-in, so a serial it refuses is known then
++    /// and not at the first reading.
++    func verifyReceiver(serial: String) async throws {
++        try await assignReceiver(serial: serial)
++        do {
++            try await startRemoteMonitoringSession(serial: serial)
++        } catch let error as G6ShareError where error.isMonitoringSessionAlreadyActive {
++            // The session is there, which is all that was wanted.
++        }
 +    }
 +
 +    func startRemoteMonitoringSession(serial: String) async throws {
