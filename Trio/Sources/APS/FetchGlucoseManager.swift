@@ -599,7 +599,14 @@ extension BaseFetchGlucoseManager {
         let newestFirst = zip(data, timestamps).reversed().compactMap { stored, ts in
             ts.map { InMemoryGlucoseValue(timestamp: $0, value: Double(stored.glucose)) }
         }
-        let window = GlucoseBucketing.recentWindow(newestFirst)
+        // The readings of a sensor the CGM no longer reads are not this sensor's past: smoothing across the
+        // step between the two would make a trend of it. Rows from before the change keep the values they have.
+        let sensorChange = GlucoseSensorSwitch.date.map { Int64($0.timeIntervalSince1970 * 1000) }
+        let currentSensor = GlucoseSensorSwitch.currentSensorReadings(newestFirst) {
+            Date(timeIntervalSince1970: Double($0.timestamp) / 1000)
+        }
+        let sinceChange = currentSensor.count < newestFirst.count
+        let window = GlucoseBucketing.recentWindow(currentSensor)
         var values = [Decimal?](repeating: nil, count: data.count)
 
         smootherLock.lock()
@@ -617,7 +624,7 @@ extension BaseFetchGlucoseManager {
         guard let oldest = window.last?.timestamp else {
             return (values, 0, sharedSmoother.persistedState.learnedR, false)
         }
-        let cutoff = oldest - 2 * 60000
+        let cutoff = sinceChange ? max(oldest - 2 * 60000, sensorChange ?? .min) : oldest - 2 * 60000
         let rows = data.indices.filter { (timestamps[$0] ?? .min) >= cutoff && data[$0].glucose > 38 }
 
         // Count stored readings, as the exponential smoother does, not merged points.

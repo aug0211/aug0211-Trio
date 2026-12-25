@@ -354,6 +354,13 @@ final class BaseAPSManager: APSManager, Injectable {
                 return
             }
 
+            // After the CGM changed sensors, no dosing decision until the new sensor has given a trend of its
+            // own. Not an error: the temp basal that runs goes on, and the next reading starts the loop.
+            if let reason = await self.sensorSwitchHoldReason() {
+                info(.loop, "Loop skipped: \(reason)")
+                return
+            }
+
             // Before the loop starts, so the loop doses with the new profile.
             await self.therapyProfileManager?.runDueScheduledSwitch()
 
@@ -945,6 +952,26 @@ final class BaseAPSManager: APSManager, Injectable {
     private func roundDouble(_ double: Double, _ digits: Double) -> Double {
         let rounded = round(Double(double) * pow(10, digits)) / pow(10, digits)
         return rounded
+    }
+
+    /// Why the loop waits after the CGM changed sensors, or nil; see `GlucoseSensorSwitch`.
+    private func sensorSwitchHoldReason() async -> String? {
+        guard let change = GlucoseSensorSwitch.date, Date().timeIntervalSince(change) < GlucoseSensorSwitch.window else {
+            return nil
+        }
+
+        let context = CoreDataStack.shared.newTaskContext()
+        context.name = "loop.sensorSwitch"
+        let readingDates: [Date] = await context.perform { [weak self] in
+            guard let self else { return [] }
+            let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+                NSPredicate.predicateForOneHourAgo,
+                NSPredicate.cgmGlucose
+            ])
+            let glucose = (try? self.fetchGlucose(on: context, predicate: predicate, fetchLimit: 12)) ?? []
+            return glucose.compactMap(\.date)
+        }
+        return GlucoseSensorSwitch.holdReason(readingDates: readingDates, since: change)
     }
 
     /// Synchronously fetches glucose on the given context. Must be called from within a `perform`/`performAndWait` block of that context

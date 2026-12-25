@@ -26,6 +26,73 @@ struct OpenAPSStatus: JSON {
     var smoothGlucose: Bool? = nil
     /// The IOB projection whose first value is `iob`.
     var iobForecast: NightscoutIOBForecast? = nil
+    /// The sensor Trio loops from and, when the CGM reads two, the second one. Left out for other CGMs.
+    var cgmSensors: NightscoutCGMSensors? = nil
+}
+
+/// Which sensor Trio loops from, for a Dexcom G6 that Trio reads itself: the transmitter it reads, and the second
+/// transmitter when two are read. In every device status, so followers can always say which sensor is in use,
+/// offer the `swap_sensor` remote command, and say what it would do.
+struct NightscoutCGMSensors: JSON, Equatable {
+    /// How old the backup's last reading may be for the backup to take over.
+    static let currentReadingAge: TimeInterval = 11 * 60
+
+    /// Transmitter ID of the sensor Trio loops from.
+    let active: String
+    /// When it took over from the other sensor. Left out when it never did.
+    var activeSince: Date?
+    /// Transmitter ID of the second sensor. Left out when Trio reads one sensor.
+    var backup: String?
+    /// Whether the second sensor has a current reading. `swap_sensor` is refused without one.
+    var backupReady: Bool
+    /// The second sensor's last reading in mg/dL, as the sensor gave it, and when. Left out while it has none.
+    var backupGlucose: Int?
+    var backupDate: Date?
+
+    /// This, as it is true at `now`: a reading that has grown old since is no longer current.
+    func checked(at now: Date) -> NightscoutCGMSensors {
+        guard let backupDate, now.timeIntervalSince(backupDate) < Self.currentReadingAge else {
+            var checked = self
+            checked.backupReady = false
+            checked.backupGlucose = nil
+            checked.backupDate = nil
+            return checked
+        }
+        return self
+    }
+
+    private static let lock = NSLock()
+    private static var stored: NightscoutCGMSensors?
+    private static var unannounced = false
+
+    /// What the CGM last said, kept in step by `PluginSource`. Nil for a CGM that is not a G6 Trio reads itself.
+    static var current: NightscoutCGMSensors? {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return stored
+        }
+        set {
+            lock.lock()
+            defer { lock.unlock() }
+            stored = newValue
+        }
+    }
+
+    /// Set when the sensor Trio loops from changed, until a device status has said so. The loop waits for the
+    /// new sensor then and has no determination to upload for some minutes; the status goes up without one.
+    static var hasUnannouncedChange: Bool {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return unannounced
+        }
+        set {
+            lock.lock()
+            defer { lock.unlock() }
+            unannounced = newValue
+        }
+    }
 }
 
 /// IOB and insulin activity every five minutes from `iob.time`, for the

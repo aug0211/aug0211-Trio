@@ -39,6 +39,8 @@ struct CommandPayload: Decodable, Sendable {
     var measuredAt: TimeInterval?
     /// `set_smoothing`: turn Smooth Glucose Value on (true) or off (false).
     var enabled: Bool?
+    /// `swap_sensor`: the transmitter to loop from, by its ID or the end of it. With none given, the other one.
+    var transmitter: String?
 
     /// Nightscout `id` of the meal root or of one of its carb equivalents.
     var mealHandle: UUID? {
@@ -99,6 +101,7 @@ struct CommandPayload: Decodable, Sendable {
         case calibrationGlucose = "calibration_glucose"
         case measuredAt = "measured_at"
         case enabled
+        case transmitter
     }
 
     func humanReadableDescription() -> String {
@@ -156,6 +159,8 @@ struct CommandPayload: Decodable, Sendable {
         case .setSmoothing:
             let state = enabled.map { $0 ? "on" : "off" } ?? "unknown"
             description += "Turn glucose smoothing \(state)."
+        case .swapSensor:
+            description += transmitter.map { "Loop from the sensor on transmitter \($0)." } ?? "Loop from the other sensor."
         case .unknown:
             description += "Unknown command."
         }
@@ -185,6 +190,7 @@ extension TrioRemoteControl {
         case saveScheduledSwitches = "save_scheduled_switches"
         case calibrate
         case setSmoothing = "set_smoothing"
+        case swapSensor = "swap_sensor"
         /// Command types from newer senders decode to this case and are rejected with an ack.
         case unknown
 
@@ -226,6 +232,8 @@ extension TrioRemoteControl {
                 return "CGM Calibration"
             case .setSmoothing:
                 return "Glucose Smoothing"
+            case .swapSensor:
+                return "CGM Sensor Swap"
             case .unknown:
                 return "Unknown"
             }

@@ -52,6 +52,16 @@ struct RemoteCalibrationStatus: Encodable, Equatable, Sendable {
     }
 }
 
+/// The two sensors the CGM reads, on a reply to a `swap_sensor` command: how things stand after it.
+struct RemoteSensorSwapStatus: Encodable, Equatable, Sendable {
+    /// Transmitter ID of the sensor Trio loops from.
+    let active: String
+    /// Transmitter ID of the second sensor. Nil when Trio reads one sensor only.
+    let backup: String?
+    /// Whether this command changed the sensor Trio loops from.
+    let swapped: Bool
+}
+
 class RemoteNotificationResponseManager {
     static let shared = RemoteNotificationResponseManager()
 
@@ -69,6 +79,8 @@ class RemoteNotificationResponseManager {
         var calibration: RemoteCalibrationStatus? = nil
         /// Only on replies to a `set_smoothing` command: Smooth Glucose Value after the command.
         var smoothing: Bool? = nil
+        /// Only on replies to a `swap_sensor` command: the two sensors after the command.
+        var sensors: RemoteSensorSwapStatus? = nil
 
         enum CodingKeys: String, CodingKey {
             case aps
@@ -80,6 +92,7 @@ class RemoteNotificationResponseManager {
             case result
             case calibration
             case smoothing
+            case sensors
         }
     }
 
@@ -112,7 +125,8 @@ class RemoteNotificationResponseManager {
         ack: RemoteCommandAck? = nil,
         commandId: String? = nil,
         calibration: RemoteCalibrationStatus? = nil,
-        smoothing: Bool? = nil
+        smoothing: Bool? = nil,
+        sensors: RemoteSensorSwapStatus? = nil
     ) async {
         let addresses = returnInfos.filter { !$0.deviceToken.isEmpty }
         guard !addresses.isEmpty else {
@@ -134,7 +148,8 @@ class RemoteNotificationResponseManager {
             mealId: ack?.mealId,
             result: ack?.result.rawValue,
             calibration: calibration,
-            smoothing: smoothing
+            smoothing: smoothing,
+            sensors: sensors
         )
 
         for returnInfo in addresses {

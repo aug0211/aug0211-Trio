@@ -100,6 +100,8 @@ final class GlucoseAlertCoordinator: Injectable {
     /// latest reading no longer moves in the rate's direction. `readings` is
     /// newest first.
     static func rateMgDLPer5Minutes(readings: [(date: Date, glucose: Decimal)]) -> Decimal? {
+        // After the CGM changed sensors, the step from one sensor to the other is not a rate.
+        let readings = GlucoseSensorSwitch.currentSensorReadings(readings) { $0.date }
         guard let newest = readings.first else { return nil }
         let windowed = readings.filter { newest.date.timeIntervalSince($0.date) <= rateWindow }
         guard windowed.count >= 3, let oldest = windowed.last else { return nil }

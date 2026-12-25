@@ -113,6 +113,8 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
 
     private var lastEnactedDetermination: Determination?
     private var lastSuggestedDetermination: Determination?
+    /// The recommended bolus of the last device status, for a status that goes up without a new determination.
+    private var lastRecommendedBolus: Decimal?
 
     /// Bag for Combine subscriptions owned by this manager.
     var subscriptions = Set<AnyCancellable>()
@@ -346,6 +348,17 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
         Foundation.NotificationCenter.default.publisher(for: .glucoseSmoothingDidFinish)
             .sink { [weak self] _ in
                 self?.requestUpload(.glucose)
+            }
+            .store(in: &subscriptions)
+
+        // The CGM changed the sensor Trio loops from: a note says so, and the device status says which one it is
+        // now, without waiting for the next loop.
+        Foundation.NotificationCenter.default.publisher(for: GlucoseSensorSwitch.didChangeNotification)
+            .sink { [weak self] notification in
+                guard let self else { return }
+                self.requestUpload(.deviceStatus)
+                guard let note = notification.userInfo?[GlucoseSensorSwitch.noteKey] as? String else { return }
+                Task { await self.uploadNoteTreatment(note: note) }
             }
             .store(in: &subscriptions)
     }
@@ -622,8 +635,14 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
             determinationStorage.getOrefDeterminationNotYetUploadedToNightscout(suggestedDeterminationID)
         )
 
+        // With no new determination there is nothing new to say, unless the CGM changed the sensor Trio loops
+        // from: the last determinations go up again then, with the sensor that is read now.
+        let announcesSensorChange = fetchedEnactedDetermination == nil && fetchedSuggestedDetermination == nil
+            && NightscoutCGMSensors.hasUnannouncedChange
+            && (lastEnactedDetermination != nil || lastSuggestedDetermination != nil)
+
         // Guard to ensure both determinations are not nil
-        guard fetchedEnactedDetermination != nil || fetchedSuggestedDetermination != nil else {
+        guard fetchedEnactedDetermination != nil || fetchedSuggestedDetermination != nil || announcesSensorChange else {
             debug(.nightscout, "Device status upload skipped: no new determination")
             return
         }
@@ -689,6 +708,8 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
             )
 
             recommendedBolus = apsManager.roundBolus(amount: result.insulinCalculated)
+        } else if announcesSensorChange {
+            recommendedBolus = lastRecommendedBolus ?? 0
         }
 
         // Bolus increment
@@ -708,7 +729,8 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
             recommendedBolus: recommendedBolus,
             dosingMode: settingsManager.settings.dosingMode.rawValue,
             smoothGlucose: settingsManager.settings.smoothGlucose,
-            iobForecast: iob.flatMap { $0.count > 1 ? NightscoutIOBForecast($0) : nil }
+            iobForecast: iob.flatMap { $0.count > 1 ? NightscoutIOBForecast($0) : nil },
+            cgmSensors: NightscoutCGMSensors.current?.checked(at: Date())
         )
 
         debug(
@@ -746,6 +768,10 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
         do {
             try await nightscout.uploadDeviceStatus(status)
             info(.nightscout, "Device status uploaded")
+            lastRecommendedBolus = recommendedBolus
+            if openapsStatus.cgmSensors != nil {
+                NightscoutCGMSensors.hasUnannouncedChange = false
+            }
 
             if let enacted = fetchedEnactedDetermination {
                 await updateOrefDeterminationAsUploaded([enacted])

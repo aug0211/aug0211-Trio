@@ -67,6 +67,8 @@ let package = Package(
             sources: [
                 "APS/OpenAPSSwift",
                 "APS/Extensions/DecimalExtensions.swift",
+                // The glucose deltas leave out the readings of a sensor the CGM no longer reads
+                "APS/Storage/GlucoseSensorSwitch.swift",
                 // The algorithm files use the app's `debug`/`warning` helpers, which the
                 // package gets from this shim instead of the (AppKit-dependent) Logger target
                 "APS/OpenAPSSwift/AlgorithmLoggingShim.swift"

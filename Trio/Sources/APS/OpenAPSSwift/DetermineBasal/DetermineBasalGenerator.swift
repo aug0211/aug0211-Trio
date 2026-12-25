@@ -24,7 +24,11 @@ enum DeterminationGenerator {
         trioCustomOrefVariables: TrioCustomOrefVariables,
         currentTime: Date
     ) throws -> Determination? {
-        let glucoseStatus = try Self.getGlucoseStatus(glucoseReadings: glucose)
+        // Deltas come from the sensor that gave the newest reading only, as in oref's glucose-get-last: after
+        // the CGM changes sensors, the step from one sensor to the other is not a change in glucose.
+        let glucoseStatus = try Self.getGlucoseStatus(
+            glucoseReadings: GlucoseSensorSwitch.currentSensorReadings(glucose) { $0.dateString }
+        )
         guard let glucoseStatus = glucoseStatus else { throw DeterminationError.missingInputs }
         return try determineBasal(
             profile: profile,

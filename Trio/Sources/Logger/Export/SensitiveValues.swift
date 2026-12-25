@@ -51,7 +51,18 @@ struct SensitiveValues {
             (["pumpState", "derivedSecret"], .secret),
             (["pumpState", "serverNonce"], .secret)
         ],
-        "G6SensorKit": [(["transmitterID"], .cgmSerial), (["peripheralIdentifier"], .device)],
+        "G6SensorKit": [
+            (["transmitterID"], .cgmSerial),
+            (["peripheralIdentifier"], .device),
+            (["shareUsername"], .account),
+            (["shareReceiverSerial"], .cgmSerial),
+            (["backupShareUsername"], .account),
+            (["backupShareReceiverSerial"], .cgmSerial),
+            (["standby", "transmitterID"], .cgmSerial),
+            (["standby", "peripheralIdentifier"], .device),
+            (["standby", "shareUsername"], .account),
+            (["standby", "shareReceiverSerial"], .cgmSerial)
+        ],
         "G7CGMManager": [
             (["sensorID"], .cgmSerial),
             (["previousSensor", "sensorID"], .cgmSerial),

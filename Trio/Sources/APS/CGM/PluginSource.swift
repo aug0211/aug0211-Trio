@@ -48,6 +48,7 @@ final class PluginSource: GlucoseSource {
         cgmManager?.cgmManagerDelegate = self
         // didSet doesn't fire from the defining class's own init.
         publishCGMStatus()
+        syncSensorSwitch()
 
         shareFallback = DexcomShareFallback(
             source: self,
@@ -75,6 +76,49 @@ final class PluginSource: GlucoseSource {
             cgmDisplayState.value = nil
         }
         cgmProgressHighlight.value = cgmManager?.cgmLifecycleProgress
+    }
+
+    /// Keeps `GlucoseSensorSwitch` in step with the G6 plugin. The plugin can read two transmitters and change
+    /// the one Trio reads for the other; it says since when in its state, and tells Trio of the change before
+    /// it passes on the first reading of the other sensor.
+    fileprivate func syncSensorSwitch() {
+        guard let manager = cgmManager as? G6SensorKit.G6CGMManager else {
+            NightscoutCGMSensors.current = nil
+            return
+        }
+
+        // For followers: which sensor Trio loops from, and whether a second one could take over.
+        let state = manager.state
+        let standby = manager.standby?.state
+        let backupReading = standby.flatMap { $0.hasCurrentReading() ? $0.latestReading : nil }
+        NightscoutCGMSensors.current = NightscoutCGMSensors(
+            active: state.transmitterID,
+            activeSince: state.dosingSince,
+            backup: standby?.transmitterID,
+            backupReady: backupReading != nil,
+            backupGlucose: backupReading.map { Int($0.glucoseMgDL.rounded()) },
+            backupDate: backupReading?.date
+        )
+
+        guard let date = state.dosingSince else { return }
+        if GlucoseSensorSwitch.record(date) {
+            info(
+                .cgm,
+                "The CGM now reads another sensor (transmitter \(state.transmitterID)), from \(date). The loop waits for two of its readings; glucose trends and smoothing start again from there"
+            )
+            // Followers hear of it at once: in a note, and in a device status that does not wait for the loop.
+            NightscoutCGMSensors.hasUnannouncedChange = true
+            let note = GlucoseSensorSwitch.note(
+                active: state.transmitterID,
+                backup: standby?.transmitterID,
+                requestedBy: GlucoseSensorSwitch.requestedBy
+            )
+            Foundation.NotificationCenter.default.post(
+                name: GlucoseSensorSwitch.didChangeNotification,
+                object: nil,
+                userInfo: [GlucoseSensorSwitch.noteKey: note]
+            )
+        }
     }
 
     /// Function that fetches blood glucose data
@@ -187,6 +231,8 @@ extension PluginSource: CGMManagerDelegate {
 
             dispatchPrecondition(condition: .onQueue(self.processQueue))
 
+            self.syncSensorSwitch()
+
             switch self.readCGMResult(readingResult: readingResult) {
             case let .success(glucose):
                 GlucoseTimeline.shared.received(glucose.map(\.dateString))
@@ -234,6 +280,8 @@ extension PluginSource: CGMManagerDelegate {
             guard let self = self else { return }
 
             dispatchPrecondition(condition: .onQueue(self.processQueue))
+
+            self.syncSensorSwitch()
 
             guard let fetchGlucoseManager = self.glucoseManager else {
                 debug(.cgm, "CGM state update ignored: no glucose manager")
