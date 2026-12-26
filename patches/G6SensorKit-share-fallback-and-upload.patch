@@ -73,7 +73,7 @@ index d132e31..dfaf41b 100644
              due.insert(.commandDelayed)
          }
 diff --git a/G6SensorKit/G6SensorKit/G6CGMManager.swift b/G6SensorKit/G6SensorKit/G6CGMManager.swift
-index b74401e..92efaa6 100644
+index b74401e..4715d0e 100644
 --- a/G6SensorKit/G6SensorKit/G6CGMManager.swift
 +++ b/G6SensorKit/G6SensorKit/G6CGMManager.swift
 @@ -95,7 +95,7 @@ public final class G6CGMManager: CGMManager {
@@ -1011,7 +1011,7 @@ index b74401e..92efaa6 100644
          log.default("Command completed: %{public}@", String(describing: command))
          lockedInFlightCommand.mutate { $0 = nil }
  
-@@ -1298,6 +1895,554 @@ extension G6CGMManager: TransmitterCommandSource {
+@@ -1298,6 +1895,563 @@ extension G6CGMManager: TransmitterCommandSource {
              break
          }
      }
@@ -1243,9 +1243,18 @@ index b74401e..92efaa6 100644
 +        progress.heardAt = heardAt
 +        progress.lastHeardAt = now
 +
-+        // On the target, with nothing left of an earlier session: done.
-+        if abs(error) <= ClockAlignment.tolerance, !clock.hasSession {
-+            return finish(progress.resetsWritten == 0 ? .alreadyAligned : .aligned, "")
++        // On the target: done. A reset would only cost the minutes of the
++        // hold. A session that is still on the transmitter is ended with a
++        // stop, sent in this connection just before the start.
++        if abs(error) <= ClockAlignment.tolerance {
++            var reason = ""
++            if clock.hasSession {
++                lockedCommandQueue.mutate { queue in
++                    queue.insertSessionStopBeforeStart(at: now.addingTimeInterval(-2))
++                }
++                reason = "An earlier session is still on the transmitter: it is stopped first, without a reset."
++            }
++            return finish(progress.resetsWritten == 0 ? .alreadyAligned : .aligned, reason)
 +        }
 +
 +        guard progress.resetsWritten < Self.maximumClockResets else {
@@ -4496,10 +4505,10 @@ index 0000000..7e9a8fb
 +    }
 +}
 diff --git a/G6SensorKit/Sources/G6SensorCore/Session/CommandQueue.swift b/G6SensorKit/Sources/G6SensorCore/Session/CommandQueue.swift
-index 6619ec0..a6e2ed8 100644
+index 6619ec0..7be9f52 100644
 --- a/G6SensorKit/Sources/G6SensorCore/Session/CommandQueue.swift
 +++ b/G6SensorKit/Sources/G6SensorCore/Session/CommandQueue.swift
-@@ -232,6 +232,38 @@ public struct CommandQueue: Equatable {
+@@ -232,6 +232,57 @@ public struct CommandQueue: Equatable {
          entries.first { $0.isDelayed(now: now) && !$0.isStale(now: now) }
      }
  
@@ -4511,6 +4520,25 @@ index 6619ec0..a6e2ed8 100644
 +            }
 +            return false
 +        }
++    }
++
++    /// Puts a session stop in front of a waiting session start, to end a
++    /// session that is still on the transmitter before the new one begins.
++    /// Not through `enqueue`: there the start would replace the stop.
++    ///
++    /// - Returns: whether a start was waiting, and the stop was put there.
++    @discardableResult public mutating func insertSessionStopBeforeStart(at date: Date) -> Bool {
++        guard let index = entries.firstIndex(where: { entry in
++            if case .startSensor = entry.command { return true }
++            return false
++        }) else {
++            return false
++        }
++        if index > 0, case .stopSensor = entries[index - 1].command {
++            return true
++        }
++        entries.insert(QueuedCommand(.stopSensor(at: date), queuedAt: entries[index].queuedAt), at: index)
++        return true
 +    }
 +
 +    /// Gives a waiting session start a new start time, keeping its sensor
@@ -5604,10 +5632,10 @@ index 0000000..778f3b2
 +    }
 +}
 diff --git a/G6SensorKit/Tests/G6SensorCoreTests/CommandQueueTests.swift b/G6SensorKit/Tests/G6SensorCoreTests/CommandQueueTests.swift
-index 6b4f0e3..75e86f1 100644
+index 6b4f0e3..06b2209 100644
 --- a/G6SensorKit/Tests/G6SensorCoreTests/CommandQueueTests.swift
 +++ b/G6SensorKit/Tests/G6SensorCoreTests/CommandQueueTests.swift
-@@ -226,4 +226,37 @@ class CommandQueueTests: XCTestCase {
+@@ -226,4 +226,56 @@ class CommandQueueTests: XCTestCase {
          XCTAssertFalse(calibration.isStale(now: now))
          XCTAssertFalse(calibration.isDelayed(now: now))
      }
@@ -5643,5 +5671,24 @@ index 6b4f0e3..75e86f1 100644
 +        XCTAssertEqual(TransmitterSession.transmitterTime(of: activation.addingTimeInterval(-300), activationDate: activation), 0)
 +        XCTAssertEqual(TransmitterSession.transmitterTime(of: activation.addingTimeInterval(90.7), activationDate: activation), 90)
 +        XCTAssertEqual(TransmitterSession.transmitterTime(of: .distantFuture, activationDate: activation), UInt32.max)
++    }
++
++    func testAStopGoesInFrontOfAWaitingStart() {
++        let date = Date(timeIntervalSince1970: 1_800_000_000)
++        var queue = CommandQueue()
++        XCTAssertFalse(queue.insertSessionStopBeforeStart(at: date))
++        XCTAssertTrue(queue.isEmpty)
++
++        queue.enqueue(.calibrateSensor(toMgDL: 100, at: date), now: date)
++        queue.enqueue(.startSensor(at: date, sensorCode: .none), now: date)
++        XCTAssertTrue(queue.insertSessionStopBeforeStart(at: date))
++        XCTAssertEqual(queue.commands.count, 3)
++        guard case .stopSensor = queue.commands[1], case .startSensor = queue.commands[2] else {
++            return XCTFail("the stop is not just before the start: \(queue.commands)")
++        }
++
++        // Once is enough.
++        XCTAssertTrue(queue.insertSessionStopBeforeStart(at: date))
++        XCTAssertEqual(queue.commands.count, 3)
 +    }
  }
