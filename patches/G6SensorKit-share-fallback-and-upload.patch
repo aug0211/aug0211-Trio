@@ -73,7 +73,7 @@ index d132e31..dfaf41b 100644
              due.insert(.commandDelayed)
          }
 diff --git a/G6SensorKit/G6SensorKit/G6CGMManager.swift b/G6SensorKit/G6SensorKit/G6CGMManager.swift
-index b74401e..3e71eee 100644
+index b74401e..7e8f251 100644
 --- a/G6SensorKit/G6SensorKit/G6CGMManager.swift
 +++ b/G6SensorKit/G6SensorKit/G6CGMManager.swift
 @@ -95,7 +95,7 @@ public final class G6CGMManager: CGMManager {
@@ -1000,7 +1000,7 @@ index b74401e..3e71eee 100644
          log.default("Command completed: %{public}@", String(describing: command))
          lockedInFlightCommand.mutate { $0 = nil }
  
-@@ -1298,6 +1893,548 @@ extension G6CGMManager: TransmitterCommandSource {
+@@ -1298,6 +1893,554 @@ extension G6CGMManager: TransmitterCommandSource {
              break
          }
      }
@@ -1077,7 +1077,7 @@ index b74401e..3e71eee 100644
 +
 +    /// A transmitter that is not on the target after this many resets is
 +    /// not waking when expected. Four are enough from any start.
-+    static let maximumClockResets = 2
++    static let maximumClockResets = 6
 +
 +    /// A reset this soon after a new pairing made the transmitter lose the
 +    /// pairing (2 seconds after it, in the field); 35 seconds after one, it
@@ -1089,7 +1089,7 @@ index b74401e..3e71eee 100644
 +
 +    /// A session start is not kept waiting longer than this, from when the
 +    /// transmitter was first heard.
-+    static let clockAlignmentTimeLimit: TimeInterval = .minutes(20)
++    static let clockAlignmentTimeLimit: TimeInterval = .minutes(30)
 +
 +    /// The time, for planning resets. Tests move it.
 +    static var clockAlignmentNow: () -> Date = { Date() }
@@ -1238,7 +1238,7 @@ index b74401e..3e71eee 100644
 +        }
 +
 +        guard progress.resetsWritten < Self.maximumClockResets else {
-+            return finish(.gaveUp, "Two resets are all a session start gets; what they showed is kept for the next one.")
++            return finish(.gaveUp, "Too many resets; what they showed is kept for the next session start.")
 +        }
 +        guard progress.holdFailures < Self.maximumClockHoldFailures else {
 +            return finish(.gaveUp, "The link dropped too often while it was held for a reset.")
@@ -1248,8 +1248,14 @@ index b74401e..3e71eee 100644
 +        }
 +
 +        let calibration = G6ClockStore.calibration
-+        guard let resetAt = ClockAlignment.singleReset(now: now, target: progress.target, calibration: calibration) else {
-+            return finish(.gaveUp, "The moment for the reset is further away than the link can be held (\(Self.seconds(calibration.maximumHold)) s).")
++        // The reset that puts the readings on the target, when its moment
++        // can be reached in this connection. When it cannot, a reset now
++        // moves the time the transmitter wakes, and the next one reaches it.
++        let onTarget = ClockAlignment.singleReset(now: now, target: progress.target, calibration: calibration)
++        let resetAt = onTarget ?? now.addingTimeInterval(ClockAlignment.leadTime)
++        if onTarget == nil {
++            log.default("Reading time: the moment for the reset is further away than the link can be held (%{public}@ s); resetting now to move the time the transmitter wakes",
++                        Self.seconds(calibration.maximumHold))
 +        }
 +        // A pairing made in this connection has to settle before a reset,
 +        // or the transmitter restarts without it.
