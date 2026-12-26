@@ -73,7 +73,7 @@ index d132e31..dfaf41b 100644
              due.insert(.commandDelayed)
          }
 diff --git a/G6SensorKit/G6SensorKit/G6CGMManager.swift b/G6SensorKit/G6SensorKit/G6CGMManager.swift
-index b74401e..7e8f251 100644
+index b74401e..92efaa6 100644
 --- a/G6SensorKit/G6SensorKit/G6CGMManager.swift
 +++ b/G6SensorKit/G6SensorKit/G6CGMManager.swift
 @@ -95,7 +95,7 @@ public final class G6CGMManager: CGMManager {
@@ -407,7 +407,18 @@ index b74401e..7e8f251 100644
          // Time-based alerts — signal loss, a command that has not got
          // through — must not wait for a connection that may never come.
          evaluateAlerts()
-@@ -857,7 +996,8 @@ extension G6CGMManager: DeviceConfigurationSharing {
+@@ -777,7 +916,9 @@ public final class G6CGMManager: CGMManager {
+                 }
+             }
+ 
+-            if let last = state.battery?.date, Date().timeIntervalSince(last) < Self.batteryReadInterval {
++            // A transmitter that was just reset reports 0 V until it has
++            // measured: that is asked for again at the next connection.
++            if let battery = state.battery, battery.isMeasured, Date().timeIntervalSince(battery.date) < Self.batteryReadInterval {
+                 // Battery was read recently.
+             } else {
+                 session.shouldReadBattery = true
+@@ -857,7 +998,8 @@ extension G6CGMManager: DeviceConfigurationSharing {
  
      /// Re-arms the connection, for a host woken in the background.
      public func recheckAcquisition() {
@@ -417,7 +428,7 @@ index b74401e..7e8f251 100644
      }
  }
  
-@@ -867,22 +1007,55 @@ extension G6CGMManager: DeviceConfigurationSharing {
+@@ -867,22 +1009,55 @@ extension G6CGMManager: DeviceConfigurationSharing {
  extension G6CGMManager: TransmitterSessionDelegate {
  
      public func transmitterSessionDidConnect(_ session: any TransmitterSessioning) {
@@ -473,7 +484,7 @@ index b74401e..7e8f251 100644
          reconcileSession(with: glucose)
  
          // The Dexcom app can read glucose twice in one connection.
-@@ -905,7 +1078,12 @@ extension G6CGMManager: TransmitterSessionDelegate {
+@@ -905,7 +1080,12 @@ extension G6CGMManager: TransmitterSessionDelegate {
      }
  
      public func transmitterSession(_ session: any TransmitterSessioning, didReadBackfill glucose: [Glucose]) {
@@ -487,7 +498,7 @@ index b74401e..7e8f251 100644
  
          guard !samples.isEmpty else {
              return
-@@ -916,6 +1094,10 @@ extension G6CGMManager: TransmitterSessionDelegate {
+@@ -916,6 +1096,10 @@ extension G6CGMManager: TransmitterSessionDelegate {
      }
  
      public func transmitterSession(_ session: any TransmitterSessioning, didReadTransmitterVersion message: TransmitterVersionRxMessage) {
@@ -498,7 +509,7 @@ index b74401e..7e8f251 100644
          let firmware = message.firmwareVersion.map(String.init).joined(separator: ".")
          let wasAnubis = state.isAnubis
  
-@@ -934,6 +1116,10 @@ extension G6CGMManager: TransmitterSessionDelegate {
+@@ -934,6 +1118,10 @@ extension G6CGMManager: TransmitterSessionDelegate {
      }
  
      public func transmitterSession(_ session: any TransmitterSessioning, didReadTransmitterTime activationDate: Date) {
@@ -509,7 +520,7 @@ index b74401e..7e8f251 100644
          // In direct mode this is the proof authentication succeeded; in
          // passive mode it is the first observed time frame. Record it now
          // rather than waiting for a glucose reading: a stopped or failed
-@@ -954,6 +1140,10 @@ extension G6CGMManager: TransmitterSessionDelegate {
+@@ -954,6 +1142,10 @@ extension G6CGMManager: TransmitterSessionDelegate {
      }
  
      public func transmitterSession(_ session: any TransmitterSessioning, didReadBattery message: BatteryStatusRxMessage) {
@@ -520,7 +531,7 @@ index b74401e..7e8f251 100644
          log.default("Battery: A %d, B %d, resist %d", Int(message.voltageA), Int(message.voltageB), Int(message.resist))
  
          mutateState { state in
-@@ -964,6 +1154,10 @@ extension G6CGMManager: TransmitterSessionDelegate {
+@@ -964,6 +1156,10 @@ extension G6CGMManager: TransmitterSessionDelegate {
      }
  
      public func transmitterSession(_ session: any TransmitterSessioning, didReadUnknownData data: Data) {
@@ -531,7 +542,7 @@ index b74401e..7e8f251 100644
          if let opcode = data.first {
              log.error("Unknown data received (opcode 0x%{public}@, %d bytes)", String(format: "%02x", opcode), data.count)
          } else {
-@@ -972,19 +1166,58 @@ extension G6CGMManager: TransmitterSessionDelegate {
+@@ -972,19 +1168,58 @@ extension G6CGMManager: TransmitterSessionDelegate {
      }
  
      public func transmitterSession(_ session: any TransmitterSessioning, didUpdatePeripheralIdentifier identifier: UUID?) {
@@ -596,7 +607,7 @@ index b74401e..7e8f251 100644
      }
  
      // MARK: - Session reconciliation
-@@ -1101,12 +1334,50 @@ extension G6CGMManager: TransmitterSessionDelegate {
+@@ -1101,12 +1336,50 @@ extension G6CGMManager: TransmitterSessionDelegate {
          }
      }
  
@@ -648,7 +659,7 @@ index b74401e..7e8f251 100644
      /// Stable across live and backfill delivery of the same reading: the
      /// transmitter-relative timestamp is the same in both paths.
      private func syncIdentifier(for glucose: Glucose) -> String {
-@@ -1167,12 +1438,328 @@ extension G6CGMManager: TransmitterSessionDelegate {
+@@ -1167,12 +1440,328 @@ extension G6CGMManager: TransmitterSessionDelegate {
  }
  
  
@@ -978,7 +989,7 @@ index b74401e..7e8f251 100644
              return nil
          }
  
-@@ -1222,6 +1809,10 @@ extension G6CGMManager: TransmitterCommandSource {
+@@ -1222,6 +1811,10 @@ extension G6CGMManager: TransmitterCommandSource {
      }
  
      public func transmitterSession(_ session: any TransmitterSessioning, didFail command: Command, with error: Error) {
@@ -989,7 +1000,7 @@ index b74401e..7e8f251 100644
          log.error("Command failed: %{public}@ — %{public}@", String(describing: command), String(describing: error))
  
          // Not retried, whatever the command: by the next connection a stop
-@@ -1262,6 +1853,10 @@ extension G6CGMManager: TransmitterCommandSource {
+@@ -1262,6 +1855,10 @@ extension G6CGMManager: TransmitterCommandSource {
      }
  
      public func transmitterSession(_ session: any TransmitterSessioning, didComplete command: Command, response: TransmitterRxMessage?) {
@@ -1000,7 +1011,7 @@ index b74401e..7e8f251 100644
          log.default("Command completed: %{public}@", String(describing: command))
          lockedInFlightCommand.mutate { $0 = nil }
  
-@@ -1298,6 +1893,554 @@ extension G6CGMManager: TransmitterCommandSource {
+@@ -1298,6 +1895,554 @@ extension G6CGMManager: TransmitterCommandSource {
              break
          }
      }
@@ -1556,7 +1567,7 @@ index b74401e..7e8f251 100644
  
  
 diff --git a/G6SensorKit/G6SensorKit/G6CGMManagerState.swift b/G6SensorKit/G6SensorKit/G6CGMManagerState.swift
-index dde21f1..26b5277 100644
+index dde21f1..a28b297 100644
 --- a/G6SensorKit/G6SensorKit/G6CGMManagerState.swift
 +++ b/G6SensorKit/G6SensorKit/G6CGMManagerState.swift
 @@ -25,6 +25,178 @@ public enum G6SetupStep: String {
@@ -1805,6 +1816,15 @@ index dde21f1..26b5277 100644
      // MARK: - Battery
  
      /// Last battery read of the current transmitter; nil until read or after
+@@ -141,7 +373,7 @@ public struct G6CGMManagerState: RawRepresentable {
+     }
+ 
+     public var batteryLevel: BatteryLevel {
+-        guard let battery = battery else {
++        guard let battery = battery, battery.isMeasured else {
+             return .unknown
+         }
+         if battery.isVeryLow {
 @@ -259,6 +491,22 @@ public struct G6CGMManagerState: RawRepresentable {
          configuredByAnotherController = rawValue["configuredByAnotherController"] as? Bool ?? false
          watchDirectReadEnabled = rawValue["watchDirectReadEnabled"] as? Bool ?? false
