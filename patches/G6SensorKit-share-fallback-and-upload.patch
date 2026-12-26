@@ -3541,7 +3541,7 @@ index e8c9da8..8e219e0 100644
                          Text(LocalizedString("Readings appear when they arrive from the transmitter, about every 5 minutes.", comment: "Explanation shown once warm-up has completed"))
                      } else {
 diff --git a/G6SensorKit/G6SensorKitUI/Views/G6SettingsView.swift b/G6SensorKit/G6SensorKitUI/Views/G6SettingsView.swift
-index 70c885a..bf5d141 100644
+index 70c885a..429519e 100644
 --- a/G6SensorKit/G6SensorKitUI/Views/G6SettingsView.swift
 +++ b/G6SensorKit/G6SensorKitUI/Views/G6SettingsView.swift
 @@ -23,27 +23,40 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
@@ -3882,7 +3882,7 @@ index 70c885a..bf5d141 100644
      // MARK: - Apple Watch
  
      /// The watch reads the transmitter itself, on a slot the phone does not use.
-@@ -953,18 +1196,88 @@ struct G6SettingsView: View {
+@@ -953,18 +1196,90 @@ struct G6SettingsView: View {
      private var deleteSection: some View {
          Section {
              Button(action: { showingDeleteConfirmation = true }) {
@@ -3968,7 +3968,9 @@ index 70c885a..bf5d141 100644
 +    static let silentTitle = LocalizedString("Transmitter Not Connecting", comment: "Title shown when the transmitter does not connect while the reading time is set")
 +
 +    static func silentMessage(_ alignment: G6ClockAlignmentProgress) -> String {
-+        let advice = forgetAdvice
++        // The phone says so when the pairing is gone, and that has its own
++        // warning. Silence without it is a transmitter that is asleep or away.
++        let advice = LocalizedString("A transmitter that is not in a sensor goes to sleep after a reset. Put the transmitter in the sensor, and keep this app open and your phone near it. It connects within a minute of waking, and the app continues from there. To start the sensor without setting the reading time, turn off Readings on the 5-Minute Marks in Transmitter Details.", comment: "What to do when the transmitter does not connect while the reading time is set")
 +        if alignment.lastResetWrittenAt != nil, alignment.lastResetWrittenAt == alignment.lastContact {
 +            return String(format: LocalizedString("The transmitter has not connected since reset %1$d, at %2$@. %3$@", comment: "Message when the transmitter stays away after a reset (1: number of the reset, 2: time, 3: advice)"), alignment.resetsWritten, time(alignment.lastContact), advice)
 +        }
