@@ -73,7 +73,7 @@ index d132e31..dfaf41b 100644
              due.insert(.commandDelayed)
          }
 diff --git a/G6SensorKit/G6SensorKit/G6CGMManager.swift b/G6SensorKit/G6SensorKit/G6CGMManager.swift
-index b74401e..a0294d6 100644
+index b74401e..1c8d77d 100644
 --- a/G6SensorKit/G6SensorKit/G6CGMManager.swift
 +++ b/G6SensorKit/G6SensorKit/G6CGMManager.swift
 @@ -95,7 +95,7 @@ public final class G6CGMManager: CGMManager {
@@ -989,7 +989,7 @@ index b74401e..a0294d6 100644
          log.default("Command completed: %{public}@", String(describing: command))
          lockedInFlightCommand.mutate { $0 = nil }
  
-@@ -1298,6 +1888,529 @@ extension G6CGMManager: TransmitterCommandSource {
+@@ -1298,6 +1888,530 @@ extension G6CGMManager: TransmitterCommandSource {
              break
          }
      }
@@ -1198,8 +1198,9 @@ index b74401e..a0294d6 100644
 +                log.default("Reading time: the clock began again %{public}@ s after the last reset was written; the transmitter was heard again after %{public}@ s",
 +                            Self.seconds(delay), Self.seconds(clock.readAt.timeIntervalSince(last)))
 +            } else {
-+                log.default("Reading time: the clock reads %d s, which does not follow from the last reset, written %{public}@ s ago",
-+                            Int(clock.transmitterTime), Self.seconds(clock.readAt.timeIntervalSince(last)))
++                log.default("Reading time: the clock reads %d s, so it began again %{public}@ s after the last reset was written, %{public}@ s ago. Too long to come from the reset: the transmitter was away, or asleep out of a sensor",
++                            Int(clock.transmitterTime), Self.seconds(clock.zero.timeIntervalSince(last)),
++                            Self.seconds(clock.readAt.timeIntervalSince(last)))
 +            }
 +            // Measured once.
 +            progress.lastResetAt = nil
@@ -4589,7 +4590,7 @@ index 3cf1256..9d934c1 100644
      /// other client has had its reading and the link is the encrypted one
      /// its bonded login set up. The reply also reaches the other client,
 diff --git a/G6SensorKit/Sources/G6SensorCore/Session/TransmitterSession.swift b/G6SensorKit/Sources/G6SensorCore/Session/TransmitterSession.swift
-index d1341f2..315cbec 100644
+index d1341f2..d344212 100644
 --- a/G6SensorKit/Sources/G6SensorCore/Session/TransmitterSession.swift
 +++ b/G6SensorKit/Sources/G6SensorCore/Session/TransmitterSession.swift
 @@ -107,6 +107,33 @@ public protocol TransmitterCommandSource: AnyObject {
@@ -4748,7 +4749,7 @@ index d1341f2..315cbec 100644
                  }
  
                  let glucose = Glucose(
-@@ -449,6 +528,130 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
+@@ -449,6 +528,143 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
          }
      }
  
@@ -4808,6 +4809,7 @@ index d1341f2..315cbec 100644
 +            let seconds = UInt8(clamping: Int((wait + Self.clockResetKeepAliveMargin).rounded(.up)))
 +            do {
 +                try peripheral.keepAlive(seconds: seconds)
++                log.default("Hold: asked the transmitter to keep the link for %d s", Int(seconds))
 +            } catch let error {
 +                // The link may hold without it, for a short wait at least;
 +                // the checks below tell when it does not.
@@ -4830,15 +4832,27 @@ index d1341f2..315cbec 100644
 +                // may count less: ask again while the hold goes on.
 +                if Date().timeIntervalSince(keptAliveAt) >= Self.clockResetKeepAliveRepeat {
 +                    keptAliveAt = Date()
-+                    let left = request.resetAt.timeIntervalSinceNow + Self.clockResetKeepAliveMargin
-+                    try? peripheral.keepAlive(seconds: UInt8(clamping: Int(left.rounded(.up))))
++                    let left = UInt8(clamping: Int((request.resetAt.timeIntervalSinceNow + Self.clockResetKeepAliveMargin).rounded(.up)))
++                    do {
++                        try peripheral.keepAlive(seconds: left)
++                        log.default("Hold: %{public}@ s in, asked again to keep the link, for %d s",
++                                    String(format: "%.1f", Date().timeIntervalSince(started)), Int(left))
++                    } catch let error {
++                        log.error("Hold: %{public}@ s in, asking again to keep the link failed: %{public}@",
++                                  String(format: "%.1f", Date().timeIntervalSince(started)), String(describing: error))
++                    }
 +                }
 +
 +                do {
-+                    try peripheral.checkLink()
++                    let clock = try peripheral.checkLink()
 +                    missed = 0
++                    log.default("Hold: %{public}@ s in, link alive, transmitter clock %d s, %{public}@ s to the reset",
++                                String(format: "%.1f", Date().timeIntervalSince(started)), Int(clock),
++                                String(format: "%.1f", request.resetAt.timeIntervalSinceNow))
 +                } catch let error {
 +                    missed += 1
++                    log.error("Hold: %{public}@ s in, no answer to a link check (%d in a row): %{public}@",
++                              String(format: "%.1f", Date().timeIntervalSince(started)), missed, String(describing: error))
 +                    if missed >= 2 || !peripheral.isConnected {
 +                        let elapsed = Date().timeIntervalSince(started)
 +                        log.error("Link lost %{public}@ s into the hold for the clock reset: %{public}@",
@@ -4879,7 +4893,7 @@ index d1341f2..315cbec 100644
      func transmitterConnection(_ connection: TransmitterConnection, shouldConnectPeripheral peripheral: CBPeripheral, advertisementData: [String: Any]) -> Bool {
          // G6/ONE transmitters advertise a name of "DexcomXX", where "XX" is
          // the last two characters of the transmitter ID.
-@@ -876,15 +1079,15 @@ fileprivate extension PeripheralManager {
+@@ -876,15 +1092,15 @@ fileprivate extension PeripheralManager {
          do {
              switch command {
              case .startSensor(let date, let sensorCode):
@@ -4898,7 +4912,7 @@ index d1341f2..315cbec 100644
                  return try writeMessage(CalibrateGlucoseTxMessage(time: time, glucose: glucoseValue), for: .control)
              case .resetTransmitter:
                  return try writeMessage(ResetTxMessage(), for: .control)
-@@ -894,6 +1097,25 @@ fileprivate extension PeripheralManager {
+@@ -894,6 +1110,29 @@ fileprivate extension PeripheralManager {
          }
      }
  
@@ -4912,8 +4926,12 @@ index d1341f2..315cbec 100644
 +    }
 +
 +    /// A clock read, for its answer alone: the link is alive.
-+    func checkLink() throws {
-+        let _: TransmitterTimeRxMessage = try writeMessage(TransmitterTimeTxMessage(), for: .control)
++    ///
++    /// - Returns: the transmitter's clock, in seconds.
++    @discardableResult
++    func checkLink() throws -> UInt32 {
++        let time: TransmitterTimeRxMessage = try writeMessage(TransmitterTimeTxMessage(), for: .control)
++        return time.currentTime
 +    }
 +
 +    /// - Throws: PeripheralManagerError, unwrapped: `.notReady` means nothing was written.
