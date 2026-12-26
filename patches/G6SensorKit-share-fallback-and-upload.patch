@@ -73,7 +73,7 @@ index d132e31..dfaf41b 100644
              due.insert(.commandDelayed)
          }
 diff --git a/G6SensorKit/G6SensorKit/G6CGMManager.swift b/G6SensorKit/G6SensorKit/G6CGMManager.swift
-index b74401e..b2789af 100644
+index b74401e..44f60a1 100644
 --- a/G6SensorKit/G6SensorKit/G6CGMManager.swift
 +++ b/G6SensorKit/G6SensorKit/G6CGMManager.swift
 @@ -95,7 +95,7 @@ public final class G6CGMManager: CGMManager {
@@ -571,7 +571,7 @@ index b74401e..b2789af 100644
      }
  
      // MARK: - Session reconciliation
-@@ -1101,12 +1315,50 @@ extension G6CGMManager: TransmitterSessionDelegate {
+@@ -1101,10 +1315,48 @@ extension G6CGMManager: TransmitterSessionDelegate {
          }
      }
  
@@ -596,14 +596,14 @@ index b74401e..b2789af 100644
          delegate.notify { delegate in
 -            delegate?.cgmManager(self, hasNew: .newData(samples))
 +            delegate?.cgmManager(self, hasNew: .newData(fresh))
-         }
-     }
- 
++        }
++    }
++
 +    /// A reading kept in the state, as the host is given it.
 +    private func newGlucoseSample(from reading: G6StoredReading) -> NewGlucoseSample? {
 +        guard reading.calibrationState.hasReliableGlucose else {
 +            return nil
-+        }
+         }
 +        return NewGlucoseSample(
 +            date: reading.date,
 +            quantity: LoopQuantity(unit: .milligramsPerDeciliter, doubleValue: reading.glucoseMgDL),
@@ -618,11 +618,9 @@ index b74401e..b2789af 100644
 +            syncVersion: 1,
 +            device: device
 +        )
-+    }
-+
+     }
+ 
      /// Stable across live and backfill delivery of the same reading: the
-     /// transmitter-relative timestamp is the same in both paths.
-     private func syncIdentifier(for glucose: Glucose) -> String {
 @@ -1167,12 +1419,328 @@ extension G6CGMManager: TransmitterSessionDelegate {
  }
  
@@ -975,7 +973,7 @@ index b74401e..b2789af 100644
          log.default("Command completed: %{public}@", String(describing: command))
          lockedInFlightCommand.mutate { $0 = nil }
  
-@@ -1298,6 +1874,517 @@ extension G6CGMManager: TransmitterCommandSource {
+@@ -1298,6 +1874,526 @@ extension G6CGMManager: TransmitterCommandSource {
              break
          }
      }
@@ -1190,8 +1188,16 @@ index b74401e..b2789af 100644
 +            // Measured once.
 +            progress.lastResetAt = nil
 +        }
-+        let heardAt = progress.heardAt ?? now
++        // Time the transmitter was away, asleep or out of range, is not
++        // time spent on resets: the limit below counts from when it was heard.
++        var heardAt = progress.heardAt ?? now
++        if let last = progress.lastHeardAt, now.timeIntervalSince(last) > G6ClockAlignmentProgress.silenceLimit {
++            let away = now.timeIntervalSince(last)
++            log.default("Reading time: the transmitter is back after %{public}@ s without a connection", Self.seconds(away))
++            heardAt = heardAt.addingTimeInterval(away)
++        }
 +        progress.heardAt = heardAt
++        progress.lastHeardAt = now
 +
 +        // On the target, with nothing left of an earlier session: done.
 +        if abs(error) <= ClockAlignment.tolerance, !clock.hasSession {
@@ -1246,6 +1252,7 @@ index b74401e..b2789af 100644
 +
 +            progress.resetsWritten += 1
 +            progress.lastResetAt = writtenAt
++            progress.lastResetWrittenAt = writtenAt
 +
 +            // The reset ended whatever session the transmitter had.
 +            if state.sensorStartDate != nil {
@@ -1494,10 +1501,10 @@ index b74401e..b2789af 100644
  
  
 diff --git a/G6SensorKit/G6SensorKit/G6CGMManagerState.swift b/G6SensorKit/G6SensorKit/G6CGMManagerState.swift
-index dde21f1..7133383 100644
+index dde21f1..b48cd38 100644
 --- a/G6SensorKit/G6SensorKit/G6CGMManagerState.swift
 +++ b/G6SensorKit/G6SensorKit/G6CGMManagerState.swift
-@@ -25,6 +25,144 @@ public enum G6SetupStep: String {
+@@ -25,6 +25,178 @@ public enum G6SetupStep: String {
      case warmup
  }
  
@@ -1525,6 +1532,32 @@ index dde21f1..7133383 100644
 +    /// Times the link dropped while it was held open for a reset.
 +    public var holdFailures: Int
 +
++    /// When the transmitter last connected and its clock was read.
++    public var lastHeardAt: Date?
++
++    /// When the last reset was written. Kept for the user to see.
++    public var lastResetWrittenAt: Date?
++
++    /// After this long without a connection, the user is told that the
++    /// transmitter does not come back and what to try. It normally connects
++    /// again within a minute and a half of a reset, and within five otherwise.
++    public static let silenceLimit: TimeInterval = 10 * 60
++
++    /// The last sign of the transmitter, or the start of the wait.
++    public var lastContact: Date {
++        return [lastHeardAt, lastResetWrittenAt].compactMap { $0 }.max() ?? startedAt
++    }
++
++    /// Whether the transmitter has been silent for too long to be on its way.
++    public func isSilent(now: Date = Date()) -> Bool {
++        // After a reset it is back in a minute and a half, or not at all.
++        let afterReset = lastResetWrittenAt != nil && lastResetWrittenAt == lastContact
++        let limit = afterReset ? Self.silenceLimitAfterReset : Self.silenceLimit
++        return nextResetAt == nil && now.timeIntervalSince(lastContact) >= limit
++    }
++
++    public static let silenceLimitAfterReset: TimeInterval = 4 * 60
++
 +    /// The reset being waited for in the open connection. Nil between connections.
 +    public var nextResetAt: Date?
 +
@@ -1539,7 +1572,9 @@ index dde21f1..7133383 100644
 +        lastResetAt: Date? = nil,
 +        holdFailures: Int = 0,
 +        nextResetAt: Date? = nil,
-+        finishAt: Date? = nil
++        finishAt: Date? = nil,
++        lastHeardAt: Date? = nil,
++        lastResetWrittenAt: Date? = nil
 +    ) {
 +        self.startedAt = startedAt
 +        self.heardAt = heardAt
@@ -1549,6 +1584,8 @@ index dde21f1..7133383 100644
 +        self.holdFailures = holdFailures
 +        self.nextResetAt = nextResetAt
 +        self.finishAt = finishAt
++        self.lastHeardAt = lastHeardAt
++        self.lastResetWrittenAt = lastResetWrittenAt
 +    }
 +
 +    public init?(rawValue: [String: Any]) {
@@ -1564,7 +1601,9 @@ index dde21f1..7133383 100644
 +            holdFailures: rawValue["holdFailures"] as? Int ?? 0,
 +            // A hold does not outlive the app run it was in.
 +            nextResetAt: nil,
-+            finishAt: rawValue["finishAt"] as? Date
++            finishAt: rawValue["finishAt"] as? Date,
++            lastHeardAt: rawValue["lastHeardAt"] as? Date,
++            lastResetWrittenAt: rawValue["lastResetWrittenAt"] as? Date
 +        )
 +    }
 +
@@ -1578,6 +1617,8 @@ index dde21f1..7133383 100644
 +        raw["heardAt"] = heardAt
 +        raw["lastResetAt"] = lastResetAt
 +        raw["finishAt"] = finishAt
++        raw["lastHeardAt"] = lastHeardAt
++        raw["lastResetWrittenAt"] = lastResetWrittenAt
 +        return raw
 +    }
 +}
@@ -1642,7 +1683,7 @@ index dde21f1..7133383 100644
  public struct G6CGMManagerState: RawRepresentable {
      public typealias RawValue = [String: Any]
  
-@@ -121,6 +259,60 @@ public struct G6CGMManagerState: RawRepresentable {
+@@ -121,6 +293,60 @@ public struct G6CGMManagerState: RawRepresentable {
      /// Whether the calibration advice was read through to the entry page.
      public var calibrationAdviceSeen = false
  
@@ -1703,7 +1744,7 @@ index dde21f1..7133383 100644
      // MARK: - Battery
  
      /// Last battery read of the current transmitter; nil until read or after
-@@ -259,6 +451,21 @@ public struct G6CGMManagerState: RawRepresentable {
+@@ -259,6 +485,21 @@ public struct G6CGMManagerState: RawRepresentable {
          configuredByAnotherController = rawValue["configuredByAnotherController"] as? Bool ?? false
          watchDirectReadEnabled = rawValue["watchDirectReadEnabled"] as? Bool ?? false
          calibrationAdviceSeen = rawValue["calibrationAdviceSeen"] as? Bool ?? false
@@ -1725,7 +1766,7 @@ index dde21f1..7133383 100644
      }
  
      public var rawValue: RawValue {
-@@ -299,6 +506,25 @@ public struct G6CGMManagerState: RawRepresentable {
+@@ -299,6 +540,25 @@ public struct G6CGMManagerState: RawRepresentable {
          if calibrationAdviceSeen {
              raw["calibrationAdviceSeen"] = true
          }
@@ -1751,7 +1792,7 @@ index dde21f1..7133383 100644
          raw["setupStep"] = setupStep?.rawValue
          if !pendingCommands.isEmpty {
              raw["pendingCommands"] = pendingCommands
-@@ -459,6 +685,86 @@ public struct G6CGMManagerState: RawRepresentable {
+@@ -459,6 +719,86 @@ public struct G6CGMManagerState: RawRepresentable {
          return sensorStartDate?.addingTimeInterval(warmupPeriod)
      }
  
@@ -1838,7 +1879,7 @@ index dde21f1..7133383 100644
      /// A session start is queued but the transmitter has not acknowledged it
      /// yet, so there is no start date to judge warm-up by — it is about to
      /// begin rather than already running.
-@@ -708,6 +1014,21 @@ extension G6CGMManagerState: Equatable {
+@@ -708,6 +1048,21 @@ extension G6CGMManagerState: Equatable {
              && lhs.configuredByAnotherController == rhs.configuredByAnotherController
              && lhs.watchDirectReadEnabled == rhs.watchDirectReadEnabled
              && lhs.calibrationAdviceSeen == rhs.calibrationAdviceSeen
@@ -3261,7 +3302,7 @@ index 9f530d6..ec4282e 100644
 +    }
 +}
 diff --git a/G6SensorKit/G6SensorKitUI/Views/G6OnboardingViews.swift b/G6SensorKit/G6SensorKitUI/Views/G6OnboardingViews.swift
-index e8c9da8..0ef592c 100644
+index e8c9da8..d340b54 100644
 --- a/G6SensorKit/G6SensorKitUI/Views/G6OnboardingViews.swift
 +++ b/G6SensorKit/G6SensorKitUI/Views/G6OnboardingViews.swift
 @@ -357,6 +357,8 @@ struct G6ConnectionModeView: View {
@@ -3362,11 +3403,18 @@ index e8c9da8..0ef592c 100644
      private var minutesRemaining: Int? {
          guard let endDate = endDate, endDate > now else {
              return nil
-@@ -1047,6 +1093,15 @@ struct G6WarmupView: View {
+@@ -1047,6 +1093,27 @@ struct G6WarmupView: View {
                           : LocalizedString("Your sensor is warming up", comment: "Warm-up screen heading"))
                          .font(.title2.bold())
  
-+                    if isSettingReadingTime {
++                    if let alignment = manager?.state.clockAlignment, alignment.isSilent(now: now) {
++                        G6CalloutBox(
++                            symbolName: "exclamationmark.triangle.fill",
++                            tint: .orange,
++                            title: G6ReadingTimeStatus.silentTitle,
++                            body: G6ReadingTimeStatus.silentMessage(alignment)
++                        )
++                    } else if isSettingReadingTime {
 +                        G6CalloutBox(
 +                            symbolName: "clock.arrow.2.circlepath",
 +                            tint: .blue,
@@ -3374,12 +3422,17 @@ index e8c9da8..0ef592c 100644
 +                            body: LocalizedString("The app resets the transmitter so that its readings come on the 5-minute marks. This takes a few minutes and up to four resets. Keep your phone near the transmitter. Warmup starts after the last reset.", comment: "Warm-up callout body while the transmitter is reset before the session starts")
 +                        )
 +                    }
++                    if let alignment = manager?.state.clockAlignment {
++                        Text(G6ReadingTimeStatus.lines(alignment, now: now).joined(separator: "\n"))
++                            .font(.footnote)
++                            .foregroundColor(.secondary)
++                    }
 +
                      if isFinished {
                          Text(LocalizedString("Readings appear when they arrive from the transmitter, about every 5 minutes.", comment: "Explanation shown once warm-up has completed"))
                      } else {
 diff --git a/G6SensorKit/G6SensorKitUI/Views/G6SettingsView.swift b/G6SensorKit/G6SensorKitUI/Views/G6SettingsView.swift
-index 70c885a..53c1d5f 100644
+index 70c885a..64b98f9 100644
 --- a/G6SensorKit/G6SensorKitUI/Views/G6SettingsView.swift
 +++ b/G6SensorKit/G6SensorKitUI/Views/G6SettingsView.swift
 @@ -23,27 +23,40 @@ final class G6SettingsViewModel: ObservableObject, G6CGMManagerObserver {
@@ -3506,20 +3559,35 @@ index 70c885a..53c1d5f 100644
              if viewModel.showsWatchDirectRead {
                  watchDirectReadSection
              }
-@@ -637,7 +697,11 @@ struct G6SettingsView: View {
+@@ -637,7 +697,26 @@ struct G6SettingsView: View {
      @ViewBuilder
      private var notices: some View {
          if viewModel.isSessionStartPending {
 -            pending(LocalizedString("The sensor start is in the queue. The app sends it when the transmitter connects again. This can take up to 5 minutes.", comment: "Shown while a session start is waiting for the next connection"))
 +            if let alignment = viewModel.state.clockAlignment {
-+                pending(Self.readingTimeProgress(alignment))
++                // Nothing in state changes while the transmitter stays away,
++                // so the times and the warning follow the clock.
++                TimelineView(.periodic(from: Date(), by: 20)) { context in
++                    if alignment.isSilent(now: context.date) {
++                        warning(
++                            title: G6ReadingTimeStatus.silentTitle,
++                            message: G6ReadingTimeStatus.silentMessage(alignment),
++                            color: guidanceColors.warning
++                        )
++                    } else {
++                        pending(Self.readingTimeProgress(alignment))
++                    }
++                    Text(G6ReadingTimeStatus.lines(alignment, now: context.date).joined(separator: "\n"))
++                        .font(.footnote)
++                        .foregroundStyle(.secondary)
++                }
 +            } else {
 +                pending(LocalizedString("The sensor start is in the queue. The app sends it when the transmitter connects again. This can take up to 5 minutes.", comment: "Shown while a session start is waiting for the next connection"))
 +            }
          }
  
          if let stop = viewModel.pendingSessionStop {
-@@ -681,6 +745,20 @@ struct G6SettingsView: View {
+@@ -681,6 +760,20 @@ struct G6SettingsView: View {
          }
      }
  
@@ -3530,7 +3598,7 @@ index 70c885a..53c1d5f 100644
 +        }
 +        if alignment.resetsWritten > 0 {
 +            return String(
-+                format: LocalizedString("Setting the reading time. Reset %d is done. The transmitter restarts and connects again in about a minute and a half. The sensor starts when the reading time is right. Keep your phone near the transmitter.", comment: "Shown between transmitter resets before a session start (1: resets done)"),
++                format: LocalizedString("Setting the reading time. Reset %d is done. The transmitter restarts and connects again in about a minute and a half. If the phone asks to pair, accept. The sensor starts when the reading time is right. Keep your phone near the transmitter.", comment: "Shown between transmitter resets before a session start (1: resets done)"),
 +                alignment.resetsWritten
 +            )
 +        }
@@ -3540,7 +3608,7 @@ index 70c885a..53c1d5f 100644
      private func warning(title: String, message: String, color: Color) -> some View {
          HStack(alignment: .top, spacing: 10) {
              Image(systemName: "exclamationmark.triangle.fill")
-@@ -786,6 +864,98 @@ struct G6SettingsView: View {
+@@ -786,6 +879,98 @@ struct G6SettingsView: View {
          }
      }
  
@@ -3639,7 +3707,7 @@ index 70c885a..53c1d5f 100644
      // MARK: - Transmitter
  
      private var transmitterSection: some View {
-@@ -904,6 +1074,53 @@ struct G6SettingsView: View {
+@@ -904,6 +1089,53 @@ struct G6SettingsView: View {
          .buttonStyle(G6RowButtonStyle())
      }
  
@@ -3693,7 +3761,7 @@ index 70c885a..53c1d5f 100644
      // MARK: - Apple Watch
  
      /// The watch reads the transmitter itself, on a slot the phone does not use.
-@@ -953,17 +1170,29 @@ struct G6SettingsView: View {
+@@ -953,18 +1185,83 @@ struct G6SettingsView: View {
      private var deleteSection: some View {
          Section {
              Button(action: { showingDeleteConfirmation = true }) {
@@ -3724,9 +3792,63 @@ index 70c885a..53c1d5f 100644
 +                Text(viewModel.isStandby
 +                     ? LocalizedString("This app stops reading this transmitter. Its sensor session continues on the transmitter. The sensor the app loops from does not change.", comment: "Confirmation message for removing the second transmitter")
 +                     : LocalizedString("This app stops reading from your transmitter. Your sensor session continues on the transmitter.", comment: "Confirmation message for removing the CGM"))
++            }
++        }
++    }
++}
++
++
++// MARK: - Reading time status
++
++/// What the app last heard from the transmitter and last sent to it while a
++/// session start waits for the reading time, so the user can tell a wait
++/// that is on its way from a transmitter that does not come back.
++enum G6ReadingTimeStatus {
++    private static let timeFormatter: DateFormatter = {
++        let formatter = DateFormatter()
++        formatter.dateStyle = .none
++        formatter.timeStyle = .medium
++        return formatter
++    }()
++
++    static func time(_ date: Date) -> String {
++        return timeFormatter.string(from: date)
++    }
++
++    /// Last connection, last command, and how long it has been quiet.
++    static func lines(_ alignment: G6ClockAlignmentProgress, now: Date) -> [String] {
++        var lines: [String] = []
++        if let heard = alignment.lastHeardAt {
++            lines.append(String(format: LocalizedString("Last connected: %@", comment: "Reading time status: when the transmitter last connected (1: time)"), time(heard)))
++        } else {
++            lines.append(LocalizedString("Last connected: not yet", comment: "Reading time status: the transmitter has not connected since the sensor start was asked for"))
++        }
++        if let written = alignment.lastResetWrittenAt {
++            lines.append(String(format: LocalizedString("Last sent: reset %1$d, at %2$@", comment: "Reading time status: the last command sent to the transmitter (1: number of the reset, 2: time)"), alignment.resetsWritten, time(written)))
++        } else {
++            lines.append(LocalizedString("Last sent: nothing yet", comment: "Reading time status: no command was sent to the transmitter yet"))
++        }
++        if alignment.nextResetAt != nil {
++            lines.append(LocalizedString("Connected now.", comment: "Reading time status: the connection is open"))
++        } else {
++            let minutes = Int(now.timeIntervalSince(alignment.lastContact) / 60)
++            if minutes >= 1 {
++                lines.append(String(format: LocalizedString("No connection for %d min.", comment: "Reading time status: minutes without a connection (1: minutes)"), minutes))
              }
          }
++        return lines
++    }
++
++    static let silentTitle = LocalizedString("Transmitter Not Connecting", comment: "Title shown when the transmitter does not connect while the reading time is set")
++
++    static func silentMessage(_ alignment: G6ClockAlignmentProgress) -> String {
++        let advice = LocalizedString("A reset makes the transmitter forget its pairing with this phone, and the phone cannot connect until it forgets too. Open the Settings app, go to Bluetooth, tap the (i) next to the transmitter (its name is Dexcom and the last two characters of its ID), and select Forget This Device. Then return to this app and accept the pairing request. To start the sensor without setting the reading time, turn off Readings on the 5-Minute Marks in Transmitter Details.", comment: "What to do when the transmitter does not connect while the reading time is set")
++        if alignment.lastResetWrittenAt != nil, alignment.lastResetWrittenAt == alignment.lastContact {
++            return String(format: LocalizedString("The transmitter has not connected since reset %1$d, at %2$@. %3$@", comment: "Message when the transmitter stays away after a reset (1: number of the reset, 2: time, 3: advice)"), alignment.resetsWritten, time(alignment.lastContact), advice)
++        }
++        return String(format: LocalizedString("The transmitter has not connected since %1$@. %2$@", comment: "Message when the transmitter stays away while the reading time is set (1: time, 2: advice)"), time(alignment.lastContact), advice)
      }
+ }
 diff --git a/G6SensorKit/Sources/G6SensorCore/Session/ClockAlignment.swift b/G6SensorKit/Sources/G6SensorCore/Session/ClockAlignment.swift
 new file mode 100644
 index 0000000..5a87d5e
@@ -4360,7 +4482,7 @@ index 3cf1256..9d934c1 100644
      /// other client has had its reading and the link is the encrypted one
      /// its bonded login set up. The reply also reaches the other client,
 diff --git a/G6SensorKit/Sources/G6SensorCore/Session/TransmitterSession.swift b/G6SensorKit/Sources/G6SensorCore/Session/TransmitterSession.swift
-index d1341f2..9d8131d 100644
+index d1341f2..fb02dfa 100644
 --- a/G6SensorKit/Sources/G6SensorCore/Session/TransmitterSession.swift
 +++ b/G6SensorKit/Sources/G6SensorCore/Session/TransmitterSession.swift
 @@ -107,6 +107,33 @@ public protocol TransmitterCommandSource: AnyObject {
@@ -4459,7 +4581,7 @@ index d1341f2..9d8131d 100644
  
          connection.delegate = self
      }
-@@ -329,14 +395,35 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
+@@ -329,14 +395,38 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
  
                  self.log.debug("Reading time")
                  let timeMessage = try peripheral.readTimeMessage()
@@ -4488,6 +4610,9 @@ index d1341f2..9d8131d 100644
 +                    )
 +                    if let request = commandSource.transmitterSession(self, clockResetFor: clock, version: version) {
 +                        let outcome = self.performClockReset(request, on: peripheral)
++                        if case .written = outcome {
++                            self.connection.scanAlongsideKnownPeripheral()
++                        }
 +                        commandSource.transmitterSession(self, didFinish: request, outcome: outcome)
 +                        return
 +                    }
@@ -4496,7 +4621,7 @@ index d1341f2..9d8131d 100644
                  while let command = self.commandSource?.dequeuePendingCommand(for: self) {
                      self.log.debug("Sending command: %@", String(describing: command))
                      do {
-@@ -408,18 +495,7 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
+@@ -408,18 +498,7 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
                  let calibrationMessage = try? peripheral.readCalibrationData()
  
                  if self.shouldReadTransmitterVersion {
@@ -4516,7 +4641,7 @@ index d1341f2..9d8131d 100644
                  }
  
                  let glucose = Glucose(
-@@ -449,6 +525,120 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
+@@ -449,6 +528,120 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
          }
      }
  
@@ -4637,7 +4762,7 @@ index d1341f2..9d8131d 100644
      func transmitterConnection(_ connection: TransmitterConnection, shouldConnectPeripheral peripheral: CBPeripheral, advertisementData: [String: Any]) -> Bool {
          // G6/ONE transmitters advertise a name of "DexcomXX", where "XX" is
          // the last two characters of the transmitter ID.
-@@ -876,15 +1066,15 @@ fileprivate extension PeripheralManager {
+@@ -876,15 +1069,15 @@ fileprivate extension PeripheralManager {
          do {
              switch command {
              case .startSensor(let date, let sensorCode):
@@ -4656,7 +4781,7 @@ index d1341f2..9d8131d 100644
                  return try writeMessage(CalibrateGlucoseTxMessage(time: time, glucose: glucoseValue), for: .control)
              case .resetTransmitter:
                  return try writeMessage(ResetTxMessage(), for: .control)
-@@ -894,6 +1084,25 @@ fileprivate extension PeripheralManager {
+@@ -894,6 +1087,25 @@ fileprivate extension PeripheralManager {
          }
      }
  
@@ -4768,7 +4893,7 @@ index e23c98c..5d456f5 100644
          }
  
 diff --git a/G6SensorKit/Sources/G6SensorCore/Transport/TransmitterConnection.swift b/G6SensorKit/Sources/G6SensorCore/Transport/TransmitterConnection.swift
-index ef56657..ae2c033 100644
+index ef56657..066f38d 100644
 --- a/G6SensorKit/Sources/G6SensorCore/Transport/TransmitterConnection.swift
 +++ b/G6SensorKit/Sources/G6SensorCore/Transport/TransmitterConnection.swift
 @@ -62,6 +62,14 @@ protocol TransmitterConnectionDelegate: AnyObject {
@@ -4872,7 +4997,44 @@ index ef56657..ae2c033 100644
      func disconnect() {
          dispatchPrecondition(condition: .notOnQueue(managerQueue))
  
-@@ -318,6 +374,8 @@ extension TransmitterConnection: CBCentralManagerDelegate {
+@@ -174,6 +230,17 @@ class TransmitterConnection: NSObject {
+         }
+     }
+ 
++    /// After a transmitter reset: scan as well as wait for the peripheral
++    /// that is known. A transmitter that comes back as another peripheral to
++    /// the system would never be found by waiting for the old one. Ends at
++    /// the next connection.
++    func scanAlongsideKnownPeripheral() {
++        managerQueue.async {
++            self.scansAlongsideKnownPeripheral = true
++        }
++    }
++    private var scansAlongsideKnownPeripheral = false
++
+     private func managerQueue_scanForPeripheral() {
+         dispatchPrecondition(condition: .onQueue(managerQueue))
+ 
+@@ -191,6 +258,10 @@ class TransmitterConnection: NSObject {
+             log.debug("Re-connecting to known peripheral %{public}@", peripheral.identifier.uuidString)
+             self.peripheral = peripheral
+             self.manager.connect(peripheral)
++            if scansAlongsideKnownPeripheral {
++                log.debug("Scanning for peripherals as well, after a transmitter reset")
++                manager.scanForPeripherals(withServices: [TransmitterServiceUUID.advertisement.cbUUID], options: nil)
++            }
+         } else if let peripheral = manager.retrieveConnectedPeripherals(withServices: [
+                 TransmitterServiceUUID.advertisement.cbUUID,
+                 TransmitterServiceUUID.cgmService.cbUUID
+@@ -299,6 +370,7 @@ extension TransmitterConnection: CBCentralManagerDelegate {
+         if central.isScanning {
+             central.stopScan()
+         }
++        scansAlongsideKnownPeripheral = false
+ 
+         peripheralManager?.centralManager(central, didConnect: peripheral)
+ 
+@@ -318,6 +390,8 @@ extension TransmitterConnection: CBCentralManagerDelegate {
              }
          }
  

@@ -488,6 +488,29 @@ extension G6HostSpy: CGMManagerDelegate {
         #expect(abs((state.readingPhase ?? -1) - 14) < 0.001)
     }
 
+    @Test("A transmitter that stays away is noticed: after a reset sooner than otherwise") func silence() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var progress = G6ClockAlignmentProgress(startedAt: start, target: 10)
+        #expect(progress.lastContact == start)
+        #expect(!progress.isSilent(now: start.addingTimeInterval(9 * 60)))
+        #expect(progress.isSilent(now: start.addingTimeInterval(10 * 60)))
+
+        progress.lastHeardAt = start.addingTimeInterval(120)
+        progress.lastResetWrittenAt = start.addingTimeInterval(125)
+        progress.resetsWritten = 1
+        #expect(progress.lastContact == start.addingTimeInterval(125))
+        #expect(!progress.isSilent(now: start.addingTimeInterval(125 + 3 * 60)))
+        #expect(progress.isSilent(now: start.addingTimeInterval(125 + 4 * 60)))
+
+        // Held open for the next reset: connected, not silent.
+        progress.nextResetAt = start.addingTimeInterval(130)
+        #expect(!progress.isSilent(now: start.addingTimeInterval(3600)))
+
+        let restored = G6ClockAlignmentProgress(rawValue: progress.rawValue)
+        #expect(restored?.lastHeardAt == progress.lastHeardAt)
+        #expect(restored?.lastResetWrittenAt == progress.lastResetWrittenAt)
+    }
+
     @Test("Progress and result survive a relaunch") func progressIsSaved() throws {
         let asked = Date(timeIntervalSince1970: 1_800_000_000)
         var state = G6Pair.running(G6Pair.first, readings: [])
