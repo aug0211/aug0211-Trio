@@ -488,6 +488,45 @@ extension G6HostSpy: CGMManagerDelegate {
         #expect(abs((state.readingPhase ?? -1) - 14) < 0.001)
     }
 
+    @Test("The transmitter's mode sets the warm-up and limits the session; the setting is one for both") func mode() throws {
+        var state = G6Pair.running(G6Pair.first, readings: []) { $0.sensorLifeDays = 20 }
+        #expect(state.transmitterMode == nil)
+        #expect(state.modeAtSessionStart == .keep)
+        #expect(state.warmupPeriod == G6CGMManagerState.anubisWarmupPeriod)
+        #expect(state.sensorLife == 20 * 24 * 3600)
+
+        state.transmitterSensorDays = 10
+        state.transmitterWarmupSeconds = 7200
+        #expect(state.transmitterMode == .regular)
+        #expect(state.warmupPeriod == 7200)
+        #expect(state.sensorLife == 10 * 24 * 3600)
+
+        state.transmitterSensorDays = 60
+        state.transmitterWarmupSeconds = 3008
+        #expect(state.transmitterMode == .extended)
+        #expect(state.warmupPeriod == 3008)
+        #expect(state.sensorLife == 20 * 24 * 3600)
+
+        state.modeAtSessionStart = .regular
+        let restored = try #require(G6CGMManagerState(rawValue: state.rawValue))
+        #expect(restored.modeAtSessionStart == .regular)
+        #expect(restored.transmitterSensorDays == 60)
+        #expect(restored.transmitterWarmupSeconds == 3008)
+
+        #expect(G6ModeAtSessionStart.keep.mode(current: .extended) == .extended)
+        #expect(G6ModeAtSessionStart.keep.mode(current: nil) == nil)
+        #expect(G6ModeAtSessionStart.extended.mode(current: .regular) == .extended)
+        #expect(G6ModeAtSessionStart.regular.mode(current: nil) == .regular)
+
+        let manager = try G6Pair.pair()
+        manager.setModeAtSessionStart(.extended)
+        #expect(manager.state.modeAtSessionStart == .extended)
+        #expect(manager.standby?.state.modeAtSessionStart == .extended)
+        #expect(manager.useStandbyForDosing())
+        #expect(manager.state.modeAtSessionStart == .extended)
+        #expect(manager.standby?.state.modeAtSessionStart == .extended)
+    }
+
     @Test("A transmitter that stays away is noticed: after a reset sooner than otherwise") func silence() {
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         var progress = G6ClockAlignmentProgress(startedAt: start, target: 10)

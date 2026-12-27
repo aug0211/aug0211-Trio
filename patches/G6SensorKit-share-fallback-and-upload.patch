@@ -73,7 +73,7 @@ index d132e31..dfaf41b 100644
              due.insert(.commandDelayed)
          }
 diff --git a/G6SensorKit/G6SensorKit/G6CGMManager.swift b/G6SensorKit/G6SensorKit/G6CGMManager.swift
-index b74401e..4715d0e 100644
+index b74401e..7c1cc9d 100644
 --- a/G6SensorKit/G6SensorKit/G6CGMManager.swift
 +++ b/G6SensorKit/G6SensorKit/G6CGMManager.swift
 @@ -95,7 +95,7 @@ public final class G6CGMManager: CGMManager {
@@ -202,7 +202,7 @@ index b74401e..4715d0e 100644
      public var isOnboarded: Bool {
          return state.isOnboarded
      }
-@@ -269,11 +329,20 @@ public final class G6CGMManager: CGMManager {
+@@ -269,11 +329,21 @@ public final class G6CGMManager: CGMManager {
              "transmitterSlot: \(state.transmitterSlot.rawValue) (effective \(state.effectiveTransmitterSlot.rawValue))",
              "firmware: \(state.firmwareVersion ?? "unknown")",
              "isAnubis: \(state.isAnubis)",
@@ -217,13 +217,14 @@ index b74401e..4715d0e 100644
 +            "alignsReadingTime: \(state.alignsReadingTime)",
 +            "readingPhase: \(state.readingPhase.map { String(format: "%.0f s past the five-minute marks", $0) } ?? "unknown")",
 +            "clockDriftPerDay: \(clockDriftPerDay.map { String(format: "%.2f s", $0) } ?? "not measured")",
++            "transmitterMode: \(state.transmitterMode.map { "\($0.rawValue), \(state.transmitterSensorDays ?? 0) days, warm-up \(state.transmitterWarmupSeconds ?? 0) s" } ?? "not read"), at session start: \(state.modeAtSessionStart.rawValue)",
 +            "clockAlignment: \(state.clockAlignment.map { "target \(Int($0.target)) s, \($0.resetsWritten) reset(s) so far" } ?? "none")",
 +            "lastClockAlignment: \(state.clockAlignmentResult.map { "\($0.outcome.rawValue) on \($0.date), \($0.resets) reset(s), target \(Int($0.target)) s" } ?? "none")",
 +            "standby: \(standby.map { $0.state.transmitterID } ?? "none")",
              session.map(String.init(reflecting:)) ?? "No session",
          ].joined(separator: "\n")
      }
-@@ -302,6 +371,11 @@ public final class G6CGMManager: CGMManager {
+@@ -302,6 +372,11 @@ public final class G6CGMManager: CGMManager {
      }
  
      private func notifyDelegateOfStateChange() {
@@ -235,7 +236,7 @@ index b74401e..4715d0e 100644
          delegate.notify { delegate in
              delegate?.cgmManagerDidUpdateState(self)
          }
-@@ -361,6 +435,8 @@ public final class G6CGMManager: CGMManager {
+@@ -361,6 +436,8 @@ public final class G6CGMManager: CGMManager {
              }
              NotificationCenter.default.post(name: Self.statusDidChange, object: self)
          }
@@ -244,7 +245,7 @@ index b74401e..4715d0e 100644
      }
  
      // MARK: - Session management
-@@ -381,7 +457,8 @@ public final class G6CGMManager: CGMManager {
+@@ -381,7 +458,8 @@ public final class G6CGMManager: CGMManager {
                  peripheralIdentifier: state.peripheralIdentifier,
                  activationDate: state.transmitterStartDate,
                  sessionStartDate: state.sensorStartDate,
@@ -254,7 +255,7 @@ index b74401e..4715d0e 100644
              )
              // The lifetime tells an Anubis transmitter (its longer sessions);
              // passive mode asks for it once when it is not known.
-@@ -391,7 +468,8 @@ public final class G6CGMManager: CGMManager {
+@@ -391,7 +469,8 @@ public final class G6CGMManager: CGMManager {
              let active = TransmitterSession(
                  id: state.transmitterID,
                  peripheralIdentifier: state.peripheralIdentifier,
@@ -264,7 +265,7 @@ index b74401e..4715d0e 100644
              )
              active.commandSource = self
              active.slot = state.effectiveTransmitterSlot
-@@ -452,11 +530,17 @@ public final class G6CGMManager: CGMManager {
+@@ -452,11 +531,17 @@ public final class G6CGMManager: CGMManager {
              // reply was misread, which is exactly what happened.
              if case .startSensor(_, let sensorCode) = command {
                  state.sensorCode = sensorCode.carriesParameters ? sensorCode.code : nil
@@ -283,7 +284,7 @@ index b74401e..4715d0e 100644
  
          #if targetEnvironment(simulator)
          // No link will ever drain the queue in the simulator; apply the
-@@ -486,6 +570,8 @@ public final class G6CGMManager: CGMManager {
+@@ -486,6 +571,8 @@ public final class G6CGMManager: CGMManager {
                  state.sensorCode = sensorCode.carriesParameters ? sensorCode.code : nil
                  state.sensorStartDate = date
                      .addingTimeInterval(-(state.warmupPeriod - G6CGMManager.simulatedWarmupRemaining))
@@ -292,7 +293,7 @@ index b74401e..4715d0e 100644
              case .calibrateSensor, .resetTransmitter:
                  break
              }
-@@ -530,6 +616,13 @@ public final class G6CGMManager: CGMManager {
+@@ -530,6 +617,13 @@ public final class G6CGMManager: CGMManager {
              return
          }
  
@@ -306,7 +307,7 @@ index b74401e..4715d0e 100644
          log.default("Switching to %{public}@ mode", enabled ? "passive" : "direct")
  
          // Commands belong to the mode they were queued in: replayed later they
-@@ -549,15 +642,24 @@ public final class G6CGMManager: CGMManager {
+@@ -549,15 +643,24 @@ public final class G6CGMManager: CGMManager {
              state.passiveModeEnabled = enabled
              state.pendingCommands = []
              state.undeliveredCommands = []
@@ -331,7 +332,7 @@ index b74401e..4715d0e 100644
          log.default("Replacing transmitter %{public}@ with %{public}@", previousID, id)
  
          // A sensor session lives on the transmitter, so it cannot follow the
-@@ -619,6 +721,14 @@ public final class G6CGMManager: CGMManager {
+@@ -619,6 +722,14 @@ public final class G6CGMManager: CGMManager {
              state.lastSessionStartFailure = nil
              state.battery = nil
              state.algorithmStateDate = nil
@@ -346,7 +347,7 @@ index b74401e..4715d0e 100644
          }
  
          applyTransmitterSlot()
-@@ -631,6 +741,7 @@ public final class G6CGMManager: CGMManager {
+@@ -631,6 +742,7 @@ public final class G6CGMManager: CGMManager {
          } else {
              startSession()
          }
@@ -354,7 +355,7 @@ index b74401e..4715d0e 100644
      }
  
      public func completeOnboarding() {
-@@ -655,15 +766,39 @@ public final class G6CGMManager: CGMManager {
+@@ -655,15 +767,39 @@ public final class G6CGMManager: CGMManager {
          session?.stop()
          session = nil
  
@@ -394,7 +395,7 @@ index b74401e..4715d0e 100644
      /// Removes Dexcom Share credentials that older builds saved, for every transmitter.
      private static func deleteLegacyShareCredentials() {
          let query: [String: Any] = [
-@@ -758,8 +893,12 @@ public final class G6CGMManager: CGMManager {
+@@ -758,8 +894,12 @@ public final class G6CGMManager: CGMManager {
          // Runtime hook, not a data path: re-arm the pending connect and queue
          // backfill when a gap is detected. Readings arrive through the
          // session delegate on BLE events.
@@ -407,7 +408,7 @@ index b74401e..4715d0e 100644
          // Time-based alerts — signal loss, a command that has not got
          // through — must not wait for a connection that may never come.
          evaluateAlerts()
-@@ -777,7 +916,9 @@ public final class G6CGMManager: CGMManager {
+@@ -777,7 +917,9 @@ public final class G6CGMManager: CGMManager {
                  }
              }
  
@@ -418,7 +419,7 @@ index b74401e..4715d0e 100644
                  // Battery was read recently.
              } else {
                  session.shouldReadBattery = true
-@@ -857,7 +998,8 @@ extension G6CGMManager: DeviceConfigurationSharing {
+@@ -857,7 +999,8 @@ extension G6CGMManager: DeviceConfigurationSharing {
  
      /// Re-arms the connection, for a host woken in the background.
      public func recheckAcquisition() {
@@ -428,7 +429,7 @@ index b74401e..4715d0e 100644
      }
  }
  
-@@ -867,22 +1009,55 @@ extension G6CGMManager: DeviceConfigurationSharing {
+@@ -867,22 +1010,55 @@ extension G6CGMManager: DeviceConfigurationSharing {
  extension G6CGMManager: TransmitterSessionDelegate {
  
      public func transmitterSessionDidConnect(_ session: any TransmitterSessioning) {
@@ -484,7 +485,7 @@ index b74401e..4715d0e 100644
          reconcileSession(with: glucose)
  
          // The Dexcom app can read glucose twice in one connection.
-@@ -905,7 +1080,12 @@ extension G6CGMManager: TransmitterSessionDelegate {
+@@ -905,7 +1081,12 @@ extension G6CGMManager: TransmitterSessionDelegate {
      }
  
      public func transmitterSession(_ session: any TransmitterSessioning, didReadBackfill glucose: [Glucose]) {
@@ -498,18 +499,27 @@ index b74401e..4715d0e 100644
  
          guard !samples.isEmpty else {
              return
-@@ -916,6 +1096,10 @@ extension G6CGMManager: TransmitterSessionDelegate {
+@@ -916,6 +1097,19 @@ extension G6CGMManager: TransmitterSessionDelegate {
      }
  
      public func transmitterSession(_ session: any TransmitterSessioning, didReadTransmitterVersion message: TransmitterVersionRxMessage) {
 +        routed(session, otherwise: ()) { $0.handleVersion(message) }
 +    }
 +
++    public func transmitterSession(_ session: any TransmitterSessioning, didReadSessionParameters message: SessionParametersRxMessage) {
++        routed(session, otherwise: ()) { manager in
++            manager.mutateState { state in
++                state.transmitterSensorDays = Int(message.sensorDays)
++                state.transmitterWarmupSeconds = Int(message.warmupSeconds)
++            }
++        }
++    }
++
 +    private func handleVersion(_ message: TransmitterVersionRxMessage) {
          let firmware = message.firmwareVersion.map(String.init).joined(separator: ".")
          let wasAnubis = state.isAnubis
  
-@@ -934,6 +1118,10 @@ extension G6CGMManager: TransmitterSessionDelegate {
+@@ -934,6 +1128,10 @@ extension G6CGMManager: TransmitterSessionDelegate {
      }
  
      public func transmitterSession(_ session: any TransmitterSessioning, didReadTransmitterTime activationDate: Date) {
@@ -520,7 +530,7 @@ index b74401e..4715d0e 100644
          // In direct mode this is the proof authentication succeeded; in
          // passive mode it is the first observed time frame. Record it now
          // rather than waiting for a glucose reading: a stopped or failed
-@@ -954,6 +1142,10 @@ extension G6CGMManager: TransmitterSessionDelegate {
+@@ -954,6 +1152,10 @@ extension G6CGMManager: TransmitterSessionDelegate {
      }
  
      public func transmitterSession(_ session: any TransmitterSessioning, didReadBattery message: BatteryStatusRxMessage) {
@@ -531,7 +541,7 @@ index b74401e..4715d0e 100644
          log.default("Battery: A %d, B %d, resist %d", Int(message.voltageA), Int(message.voltageB), Int(message.resist))
  
          mutateState { state in
-@@ -964,6 +1156,10 @@ extension G6CGMManager: TransmitterSessionDelegate {
+@@ -964,6 +1166,10 @@ extension G6CGMManager: TransmitterSessionDelegate {
      }
  
      public func transmitterSession(_ session: any TransmitterSessioning, didReadUnknownData data: Data) {
@@ -542,7 +552,7 @@ index b74401e..4715d0e 100644
          if let opcode = data.first {
              log.error("Unknown data received (opcode 0x%{public}@, %d bytes)", String(format: "%02x", opcode), data.count)
          } else {
-@@ -972,19 +1168,58 @@ extension G6CGMManager: TransmitterSessionDelegate {
+@@ -972,19 +1178,58 @@ extension G6CGMManager: TransmitterSessionDelegate {
      }
  
      public func transmitterSession(_ session: any TransmitterSessioning, didUpdatePeripheralIdentifier identifier: UUID?) {
@@ -607,7 +617,7 @@ index b74401e..4715d0e 100644
      }
  
      // MARK: - Session reconciliation
-@@ -1101,12 +1336,50 @@ extension G6CGMManager: TransmitterSessionDelegate {
+@@ -1101,12 +1346,50 @@ extension G6CGMManager: TransmitterSessionDelegate {
          }
      }
  
@@ -659,7 +669,7 @@ index b74401e..4715d0e 100644
      /// Stable across live and backfill delivery of the same reading: the
      /// transmitter-relative timestamp is the same in both paths.
      private func syncIdentifier(for glucose: Glucose) -> String {
-@@ -1167,12 +1440,328 @@ extension G6CGMManager: TransmitterSessionDelegate {
+@@ -1167,12 +1450,328 @@ extension G6CGMManager: TransmitterSessionDelegate {
  }
  
  
@@ -989,7 +999,7 @@ index b74401e..4715d0e 100644
              return nil
          }
  
-@@ -1222,6 +1811,10 @@ extension G6CGMManager: TransmitterCommandSource {
+@@ -1222,6 +1821,10 @@ extension G6CGMManager: TransmitterCommandSource {
      }
  
      public func transmitterSession(_ session: any TransmitterSessioning, didFail command: Command, with error: Error) {
@@ -1000,7 +1010,7 @@ index b74401e..4715d0e 100644
          log.error("Command failed: %{public}@ — %{public}@", String(describing: command), String(describing: error))
  
          // Not retried, whatever the command: by the next connection a stop
-@@ -1262,6 +1855,10 @@ extension G6CGMManager: TransmitterCommandSource {
+@@ -1262,6 +1865,10 @@ extension G6CGMManager: TransmitterCommandSource {
      }
  
      public func transmitterSession(_ session: any TransmitterSessioning, didComplete command: Command, response: TransmitterRxMessage?) {
@@ -1011,7 +1021,7 @@ index b74401e..4715d0e 100644
          log.default("Command completed: %{public}@", String(describing: command))
          lockedInFlightCommand.mutate { $0 = nil }
  
-@@ -1298,6 +1895,563 @@ extension G6CGMManager: TransmitterCommandSource {
+@@ -1298,6 +1905,592 @@ extension G6CGMManager: TransmitterCommandSource {
              break
          }
      }
@@ -1020,7 +1030,9 @@ index b74401e..4715d0e 100644
 +
 +    public func transmitterSessionNeedsVersionBeforeCommands(_ session: any TransmitterSessioning) -> Bool {
 +        return routed(session, otherwise: false) { manager in
-+            manager.state.clockAlignment != nil && manager.state.transmitterExpiryInDays == nil
++            // What kind of transmitter it is, and for a modified one, its mode.
++            manager.state.clockAlignment != nil
++                && (manager.state.transmitterExpiryInDays == nil || (manager.state.isAnubis && manager.state.transmitterMode == nil))
 +        }
 +    }
 +
@@ -1110,6 +1122,17 @@ index b74401e..4715d0e 100644
 +    /// half a day of readings.
 +    public var clockDriftPerDay: Double? {
 +        return G6ClockStore.drift(for: state.transmitterID).driftPerDay
++    }
++
++    /// One setting for both transmitters.
++    public func setModeAtSessionStart(_ setting: G6ModeAtSessionStart) {
++        let root = owner ?? self
++        for manager in [root, root.standby].compactMap({ $0 }) where manager.state.modeAtSessionStart != setting {
++            manager.log.default("Transmitter mode at session start set to %{public}@", setting.rawValue)
++            manager.mutateState { state in
++                state.modeAtSessionStart = setting
++            }
++        }
 +    }
 +
 +    /// One setting for both transmitters.
@@ -1246,7 +1269,18 @@ index b74401e..4715d0e 100644
 +        // On the target: done. A reset would only cost the minutes of the
 +        // hold. A session that is still on the transmitter is ended with a
 +        // stop, sent in this connection just before the start.
-+        if abs(error) <= ClockAlignment.tolerance {
++        // The mode the transmitter is in, as it said in this connection or
++        // before, and the mode it should be in. A reset always names the
++        // mode: what a reset without one leaves the transmitter in is not known.
++        let currentMode = (session as? TransmitterSession)?.lastSessionParameters?.mode ?? state.transmitterMode
++        let wantedMode = state.modeAtSessionStart.mode(current: currentMode)
++        let modeIsRight = wantedMode == nil || wantedMode == currentMode
++        if !modeIsRight {
++            log.default("Reading time: the transmitter is in %{public}@ mode and %{public}@ is asked for; that takes a reset",
++                        currentMode?.rawValue ?? "an unknown", wantedMode?.rawValue ?? "none")
++        }
++
++        if abs(error) <= ClockAlignment.tolerance, modeIsRight {
 +            var reason = ""
 +            if clock.hasSession {
 +                lockedCommandQueue.mutate { queue in
@@ -1295,10 +1329,12 @@ index b74401e..4715d0e 100644
 +        mutateState { state in
 +            state.clockAlignment = progress
 +        }
-+        log.default("Reading time: %{public}@%{public}@. The reset is in %{public}@ s; the link is held until then (reset delay taken as %{public}@ s, longest hold %{public}@ s)",
++        log.default("Reading time: %{public}@%{public}@. The reset is in %{public}@ s, into %{public}@ mode; the link is held until then",
 +                    place, clock.hasSession ? ", and an earlier session is still on the transmitter" : "",
-+                    Self.seconds(resetAt.timeIntervalSince(now)), Self.seconds(calibration.resetDelay), Self.seconds(calibration.maximumHold))
-+        return ClockResetRequest(resetAt: resetAt)
++                    Self.seconds(resetAt.timeIntervalSince(now)), wantedMode?.rawValue ?? "no given")
++        log.default("Reading time: reset delay taken as %{public}@ s, longest hold %{public}@ s",
++                    Self.seconds(calibration.resetDelay), Self.seconds(calibration.maximumHold))
++        return ClockResetRequest(resetAt: resetAt, mode: wantedMode)
 +    }
 +
 +    fileprivate func clockResetDidFinish(_ request: ClockResetRequest, outcome: ClockResetOutcome) {
@@ -1346,6 +1382,9 @@ index b74401e..4715d0e 100644
 +                state.sensorStartDate = nil
 +                state.algorithmStateRawValue = nil
 +                state.algorithmStateDate = nil
++                // The reset may have changed the mode: it is asked again.
++                state.transmitterSensorDays = nil
++                state.transmitterWarmupSeconds = nil
 +            }
 +
 +        case let .holdFailed(elapsed):
@@ -1576,10 +1615,10 @@ index b74401e..4715d0e 100644
  
  
 diff --git a/G6SensorKit/G6SensorKit/G6CGMManagerState.swift b/G6SensorKit/G6SensorKit/G6CGMManagerState.swift
-index dde21f1..a28b297 100644
+index dde21f1..a5fe509 100644
 --- a/G6SensorKit/G6SensorKit/G6CGMManagerState.swift
 +++ b/G6SensorKit/G6SensorKit/G6CGMManagerState.swift
-@@ -25,6 +25,178 @@ public enum G6SetupStep: String {
+@@ -25,6 +25,196 @@ public enum G6SetupStep: String {
      case warmup
  }
  
@@ -1698,6 +1737,24 @@ index dde21f1..a28b297 100644
 +    }
 +}
 +
++/// The mode a modified (Anubis) transmitter is put in when it is reset
++/// before a new session.
++public enum G6ModeAtSessionStart: String, CaseIterable {
++    /// The mode it is in.
++    case keep
++    case extended
++    case regular
++
++    /// The mode to ask for, for a transmitter that is in `current`.
++    public func mode(current: TransmitterMode?) -> TransmitterMode? {
++        switch self {
++        case .keep: return current
++        case .extended: return .extended
++        case .regular: return .regular
++        }
++    }
++}
++
 +/// How the last move of a transmitter's clock ended.
 +public struct G6ClockAlignmentResult: Equatable {
 +    public enum Outcome: String {
@@ -1758,7 +1815,7 @@ index dde21f1..a28b297 100644
  public struct G6CGMManagerState: RawRepresentable {
      public typealias RawValue = [String: Any]
  
-@@ -121,6 +293,66 @@ public struct G6CGMManagerState: RawRepresentable {
+@@ -121,6 +311,84 @@ public struct G6CGMManagerState: RawRepresentable {
      /// Whether the calibration advice was read through to the entry page.
      public var calibrationAdviceSeen = false
  
@@ -1799,6 +1856,24 @@ index dde21f1..a28b297 100644
 +    /// puts the readings of the session on the five-minute marks.
 +    public var alignsReadingTime = true
 +
++    /// The mode a modified (Anubis) transmitter is put in by the reset
++    /// before a new session. One setting for both transmitters.
++    public var modeAtSessionStart: G6ModeAtSessionStart = .keep
++
++    /// What the transmitter last said about its mode: how long its sessions
++    /// last, in days, and how long warm-up takes, in seconds. Nil until it
++    /// was asked, and after a reset until it is asked again.
++    public var transmitterSensorDays: Int?
++    public var transmitterWarmupSeconds: Int?
++
++    /// The mode the transmitter is in, when it has said.
++    public var transmitterMode: TransmitterMode? {
++        guard let days = transmitterSensorDays, let warmup = transmitterWarmupSeconds else {
++            return nil
++        }
++        return TransmitterMode(sensorDays: days, warmupSeconds: warmup)
++    }
++
 +    /// A session start that waits while the transmitter's clock is moved.
 +    public var clockAlignment: G6ClockAlignmentProgress?
 +
@@ -1825,7 +1900,7 @@ index dde21f1..a28b297 100644
      // MARK: - Battery
  
      /// Last battery read of the current transmitter; nil until read or after
-@@ -141,7 +373,7 @@ public struct G6CGMManagerState: RawRepresentable {
+@@ -141,7 +409,7 @@ public struct G6CGMManagerState: RawRepresentable {
      }
  
      public var batteryLevel: BatteryLevel {
@@ -1834,7 +1909,7 @@ index dde21f1..a28b297 100644
              return .unknown
          }
          if battery.isVeryLow {
-@@ -259,6 +491,22 @@ public struct G6CGMManagerState: RawRepresentable {
+@@ -259,6 +527,25 @@ public struct G6CGMManagerState: RawRepresentable {
          configuredByAnotherController = rawValue["configuredByAnotherController"] as? Bool ?? false
          watchDirectReadEnabled = rawValue["watchDirectReadEnabled"] as? Bool ?? false
          calibrationAdviceSeen = rawValue["calibrationAdviceSeen"] as? Bool ?? false
@@ -1849,6 +1924,9 @@ index dde21f1..a28b297 100644
 +        secondaryShareServer = (rawValue["secondaryShareServer"] as? String).flatMap(G6ShareServer.init(rawValue:))
 +        secondaryShareReceiverSerial = rawValue["secondaryShareReceiverSerial"] as? String
 +        alignsReadingTime = rawValue["alignsReadingTime"] as? Bool ?? true
++        modeAtSessionStart = (rawValue["modeAtSessionStart"] as? String).flatMap(G6ModeAtSessionStart.init(rawValue:)) ?? .keep
++        transmitterSensorDays = rawValue["transmitterSensorDays"] as? Int
++        transmitterWarmupSeconds = rawValue["transmitterWarmupSeconds"] as? Int
 +        clockAlignment = (rawValue["clockAlignment"] as? [String: Any]).flatMap(G6ClockAlignmentProgress.init(rawValue:))
 +        clockAlignmentResult = (rawValue["clockAlignmentResult"] as? [String: Any]).flatMap(G6ClockAlignmentResult.init(rawValue:))
 +        radio = rawValue["radio"] as? Int == 1 ? 1 : 0
@@ -1857,7 +1935,7 @@ index dde21f1..a28b297 100644
      }
  
      public var rawValue: RawValue {
-@@ -299,6 +547,25 @@ public struct G6CGMManagerState: RawRepresentable {
+@@ -299,6 +586,30 @@ public struct G6CGMManagerState: RawRepresentable {
          if calibrationAdviceSeen {
              raw["calibrationAdviceSeen"] = true
          }
@@ -1874,6 +1952,11 @@ index dde21f1..a28b297 100644
 +        if !alignsReadingTime {
 +            raw["alignsReadingTime"] = false
 +        }
++        if modeAtSessionStart != .keep {
++            raw["modeAtSessionStart"] = modeAtSessionStart.rawValue
++        }
++        raw["transmitterSensorDays"] = transmitterSensorDays
++        raw["transmitterWarmupSeconds"] = transmitterWarmupSeconds
 +        raw["clockAlignment"] = clockAlignment?.rawValue
 +        raw["clockAlignmentResult"] = clockAlignmentResult?.rawValue
 +        if radio != 0 {
@@ -1883,7 +1966,33 @@ index dde21f1..a28b297 100644
          raw["setupStep"] = setupStep?.rawValue
          if !pendingCommands.isEmpty {
              raw["pendingCommands"] = pendingCommands
-@@ -459,6 +726,86 @@ public struct G6CGMManagerState: RawRepresentable {
+@@ -370,6 +681,11 @@ public struct G6CGMManagerState: RawRepresentable {
+     }
+ 
+     public var warmupPeriod: TimeInterval {
++        // What the transmitter says goes: a modified one in regular mode
++        // warms up for two hours like a stock one.
++        if let seconds = transmitterWarmupSeconds, seconds > 0 {
++            return TimeInterval(seconds)
++        }
+         return isAnubis ? Self.anubisWarmupPeriod : Self.stockWarmupPeriod
+     }
+ 
+@@ -420,7 +736,12 @@ public struct G6CGMManagerState: RawRepresentable {
+ 
+     /// Session length: user-configured for Anubis, otherwise the stock 10 days.
+     public var sensorLife: TimeInterval {
+-        return .hours(24 * Double(isAnubis ? sensorLifeDays : TransmitterManagerState.defaultSensorLifeDays))
++        var days = isAnubis ? sensorLifeDays : TransmitterManagerState.defaultSensorLifeDays
++        // The transmitter ends the session at its own limit, whatever was selected here.
++        if let limit = transmitterSensorDays, limit > 0 {
++            days = min(days, limit)
++        }
++        return .hours(24 * Double(days))
+     }
+ 
+     public var sensorExpirationDate: Date? {
+@@ -459,6 +780,88 @@ public struct G6CGMManagerState: RawRepresentable {
          return sensorStartDate?.addingTimeInterval(warmupPeriod)
      }
  
@@ -1919,6 +2028,7 @@ index dde21f1..a28b297 100644
 +        state.radio = owner.radio == 0 ? 1 : 0
 +        state.dosingSince = nil
 +        state.alignsReadingTime = owner.alignsReadingTime
++        state.modeAtSessionStart = owner.modeAtSessionStart
 +        state.secondaryShareUsername = nil
 +        state.secondaryShareServer = nil
 +        state.secondaryShareReceiverSerial = nil
@@ -1954,6 +2064,7 @@ index dde21f1..a28b297 100644
 +        state.watchDirectReadEnabled = role.watchDirectReadEnabled
 +        state.calibrationAdviceSeen = role.calibrationAdviceSeen
 +        state.alignsReadingTime = role.alignsReadingTime
++        state.modeAtSessionStart = role.modeAtSessionStart
 +        state.shareUsername = role.shareUsername
 +        state.shareServer = role.shareServer
 +        state.shareReceiverSerial = role.shareReceiverSerial
@@ -1970,7 +2081,7 @@ index dde21f1..a28b297 100644
      /// A session start is queued but the transmitter has not acknowledged it
      /// yet, so there is no start date to judge warm-up by — it is about to
      /// begin rather than already running.
-@@ -672,11 +1019,16 @@ public struct G6BatteryStatus: RawRepresentable, Equatable {
+@@ -672,11 +1075,16 @@ public struct G6BatteryStatus: RawRepresentable, Equatable {
      }
  
      public var isLow: Bool {
@@ -1989,7 +2100,7 @@ index dde21f1..a28b297 100644
      }
  }
  
-@@ -708,6 +1060,22 @@ extension G6CGMManagerState: Equatable {
+@@ -708,6 +1116,25 @@ extension G6CGMManagerState: Equatable {
              && lhs.configuredByAnotherController == rhs.configuredByAnotherController
              && lhs.watchDirectReadEnabled == rhs.watchDirectReadEnabled
              && lhs.calibrationAdviceSeen == rhs.calibrationAdviceSeen
@@ -2004,6 +2115,9 @@ index dde21f1..a28b297 100644
 +            && lhs.secondaryShareServer == rhs.secondaryShareServer
 +            && lhs.secondaryShareReceiverSerial == rhs.secondaryShareReceiverSerial
 +            && lhs.alignsReadingTime == rhs.alignsReadingTime
++            && lhs.modeAtSessionStart == rhs.modeAtSessionStart
++            && lhs.transmitterSensorDays == rhs.transmitterSensorDays
++            && lhs.transmitterWarmupSeconds == rhs.transmitterWarmupSeconds
 +            && lhs.clockAlignment == rhs.clockAlignment
 +            && lhs.clockAlignmentResult == rhs.clockAlignmentResult
 +            && lhs.radio == rhs.radio
@@ -2947,15 +3061,16 @@ index b91e6ae..771bcaa 100644
 +    }
 +}
 diff --git a/G6SensorKit/G6SensorKitUI/Views/G6DetailViews.swift b/G6SensorKit/G6SensorKitUI/Views/G6DetailViews.swift
-index 9f530d6..a1a5895 100644
+index 9f530d6..2c1ab92 100644
 --- a/G6SensorKit/G6SensorKitUI/Views/G6DetailViews.swift
 +++ b/G6SensorKit/G6SensorKitUI/Views/G6DetailViews.swift
-@@ -588,6 +588,14 @@ struct G6TransmitterDetailsView: View {
+@@ -588,6 +588,15 @@ struct G6TransmitterDetailsView: View {
  
      @State private var pendingSlot: TransmitterSlot?
  
 +    /// Mirrors the setting; one for both transmitters when two are read.
 +    @State private var alignsReadingTime = true
++    @State private var modeAtSessionStart = G6ModeAtSessionStart.keep
 +
 +    /// Two transmitters are both read directly.
 +    private var hasTwoTransmitters: Bool {
@@ -2965,7 +3080,7 @@ index 9f530d6..a1a5895 100644
      var body: some View {
          List {
              // Top of the transmitter screen, matching where the
-@@ -626,6 +634,7 @@ struct G6TransmitterDetailsView: View {
+@@ -626,6 +635,7 @@ struct G6TransmitterDetailsView: View {
                          }
                      }
                  ))
@@ -2973,22 +3088,26 @@ index 9f530d6..a1a5895 100644
                  .confirmationDialog(
                      LocalizedString("Switch to direct mode?", comment: "Confirmation title for turning passive mode off"),
                      isPresented: $showingDirectModeConfirmation,
-@@ -682,6 +691,10 @@ struct G6TransmitterDetailsView: View {
+@@ -682,6 +692,13 @@ struct G6TransmitterDetailsView: View {
                  }
              }
  
 +            if showsReadingTime {
 +                readingTimeSection
++                if cgmManager.state.isAnubis {
++                    modeSection
++                }
 +            }
 +
              Section {
                  row(
                      LocalizedString("Model", comment: "Transmitter detail label for model"),
-@@ -728,12 +741,71 @@ struct G6TransmitterDetailsView: View {
+@@ -728,12 +745,117 @@ struct G6TransmitterDetailsView: View {
          .onAppear {
              passiveModeEnabled = cgmManager.state.passiveModeEnabled
              transmitterSlot = cgmManager.state.effectiveTransmitterSlot
 +            alignsReadingTime = cgmManager.state.alignsReadingTime
++            modeAtSessionStart = cgmManager.state.modeAtSessionStart
          }
      }
  
@@ -3037,6 +3156,51 @@ index 9f530d6..a1a5895 100644
 +        }
 +    }
 +
++    // MARK: Mode
++
++    /// A modified (Anubis) transmitter runs in one of two modes, and says which.
++    private var modeSection: some View {
++        Section {
++            row(
++                LocalizedString("Mode", comment: "Transmitter detail label for the mode of a modified transmitter"),
++                Self.modeText(cgmManager.state)
++            )
++            Picker(
++                LocalizedString("At Sensor Start", comment: "Picker for the mode a modified transmitter is put in when a new sensor session starts"),
++                selection: Binding(
++                    get: { modeAtSessionStart },
++                    set: { newValue in
++                        modeAtSessionStart = newValue
++                        cgmManager.setModeAtSessionStart(newValue)
++                    }
++                )
++            ) {
++                Text(LocalizedString("Keep Mode", comment: "Mode at sensor start: leave the transmitter in the mode it is in")).tag(G6ModeAtSessionStart.keep)
++                Text(LocalizedString("Extended", comment: "Mode at sensor start: extended")).tag(G6ModeAtSessionStart.extended)
++                Text(LocalizedString("Regular", comment: "Mode at sensor start: regular")).tag(G6ModeAtSessionStart.regular)
++            }
++            .disabled(!alignsReadingTime)
++        } header: {
++            Text(LocalizedString("Transmitter Mode", comment: "Transmitter details section header for the mode of a modified transmitter"))
++        } footer: {
++            Text(LocalizedString("In extended mode, a session lasts up to 60 days and warmup takes about 50 minutes. In regular mode, a session lasts 10 days and warmup takes 2 hours. The mode changes when the transmitter is reset. The app resets the transmitter before a new sensor session only while Readings on the 5-Minute Marks is on, so the mode you select here applies at the next sensor start with that setting on.", comment: "Footer of the transmitter mode section"))
++        }
++    }
++
++    /// "Extended: 60 days, warmup 50 min", or that the transmitter has not said yet.
++    static func modeText(_ state: G6CGMManagerState) -> String {
++        guard let mode = state.transmitterMode, let days = state.transmitterSensorDays, let warmup = state.transmitterWarmupSeconds else {
++            return LocalizedString("Not read yet", comment: "Value when the transmitter has not said which mode it is in")
++        }
++        let name = mode == .extended
++            ? LocalizedString("Extended", comment: "Transmitter mode: extended")
++            : LocalizedString("Regular", comment: "Transmitter mode: regular")
++        return String(
++            format: LocalizedString("%1$@: %2$d days, warmup %3$d min", comment: "Transmitter mode with its session length and warm-up (1: mode, 2: days, 3: minutes)"),
++            name, days, Int((Double(warmup) / 60).rounded())
++        )
++    }
++
 +    /// "7 s after the mark", "2 min 7 s after the mark" or "12 s before the mark".
 +    static func readingTimeText(_ phase: TimeInterval) -> String {
 +        let seconds = Int(phase.rounded())
@@ -3057,7 +3221,7 @@ index 9f530d6..a1a5895 100644
      }
  
      private func setTransmitterSlot(_ slot: TransmitterSlot) {
-@@ -986,3 +1058,354 @@ struct G6SensorLifeSettingsView: View {
+@@ -986,3 +1108,354 @@ struct G6SensorLifeSettingsView: View {
          stagedDays = nil
      }
  }
@@ -3986,12 +4150,139 @@ index 70c885a..429519e 100644
 +        return String(format: LocalizedString("The transmitter has not connected since %1$@. %2$@", comment: "Message when the transmitter stays away while the reading time is set (1: time, 2: advice)"), time(alignment.lastContact), advice)
      }
  }
+diff --git a/G6SensorKit/Sources/G6SensorCore/Messages/ResetMessage.swift b/G6SensorKit/Sources/G6SensorCore/Messages/ResetMessage.swift
+index 9f1643c..6bcf389 100644
+--- a/G6SensorKit/Sources/G6SensorCore/Messages/ResetMessage.swift
++++ b/G6SensorKit/Sources/G6SensorCore/Messages/ResetMessage.swift
+@@ -11,8 +11,16 @@ import Foundation
+ struct ResetTxMessage: RespondableMessage {
+     typealias Response = ResetRxMessage
+ 
++    /// The mode to restart in, on an Anubis transmitter. Nil sends the
++    /// opcode alone, as for a stock transmitter.
++    var mode: TransmitterMode?
++
+     var data: Data {
+-        return Data(for: .resetTx).appendingCRC()
++        var data = Data(for: .resetTx)
++        if let mode = mode {
++            data.append(mode.resetFlag)
++        }
++        return data.appendingCRC()
+     }
+ }
+ 
+diff --git a/G6SensorKit/Sources/G6SensorCore/Messages/SessionParametersMessage.swift b/G6SensorKit/Sources/G6SensorCore/Messages/SessionParametersMessage.swift
+new file mode 100644
+index 0000000..8fa2ccf
+--- /dev/null
++++ b/G6SensorKit/Sources/G6SensorCore/Messages/SessionParametersMessage.swift
+@@ -0,0 +1,85 @@
++//
++//  SessionParametersMessage.swift
++//  G6SensorCore
++//
++//  The mode of a modified (Anubis) transmitter: how long its sessions last
++//  and how long warm-up takes. Read with opcode 0x52 and set with a flag on
++//  the reset. The read is xDrip's second version request; the reset flags
++//  were observed on the wire between an Anubis transmitter (firmware
++//  2.27.2.103) and the app that configures it:
++//
++//      42 80 <crc>   reset into extended mode: 60 days, 3008 s of warm-up
++//      42 40 <crc>   reset into regular mode:  10 days, 7200 s of warm-up
++//      52 02 <crc>   -> 53 <status> <days> <features, 2> <warm-up seconds, 2> <crc>
++//
++
++import Foundation
++
++
++/// The mode a reset puts an Anubis transmitter in.
++public enum TransmitterMode: String, Equatable {
++    /// Sessions of up to 60 days, with a warm-up of about 50 minutes.
++    case extended
++    /// Sessions of 10 days, with a warm-up of 2 hours, as a stock transmitter.
++    case regular
++
++    /// The byte that follows the reset opcode.
++    var resetFlag: UInt8 {
++        switch self {
++        case .extended: return 0x80
++        case .regular: return 0x40
++        }
++    }
++}
++
++
++struct SessionParametersTxMessage: RespondableMessage {
++    typealias Response = SessionParametersRxMessage
++
++    var data: Data {
++        var data = Data(for: .sessionParametersTx)
++        data.append(UInt8(0x02))
++        return data.appendingCRC()
++    }
++}
++
++
++public struct SessionParametersRxMessage: TransmitterRxMessage, Equatable {
++    public let status: UInt8
++    /// How long a session lasts, in days.
++    public let sensorDays: UInt8
++    public let featureBits: UInt16
++    /// How long warm-up takes, in seconds.
++    public let warmupSeconds: UInt16
++
++    public init?(data: Data) {
++        guard data.count == 9, data.isCRCValid, data.starts(with: .sessionParametersRx) else {
++            return nil
++        }
++        let bytes = [UInt8](data)
++        status = bytes[1]
++        sensorDays = bytes[2]
++        featureBits = UInt16(bytes[3]) | UInt16(bytes[4]) << 8
++        warmupSeconds = UInt16(bytes[5]) | UInt16(bytes[6]) << 8
++    }
++
++    public init(status: UInt8 = 0, sensorDays: UInt8, featureBits: UInt16 = 0, warmupSeconds: UInt16) {
++        self.status = status
++        self.sensorDays = sensorDays
++        self.featureBits = featureBits
++        self.warmupSeconds = warmupSeconds
++    }
++
++    public var mode: TransmitterMode {
++        return TransmitterMode(sensorDays: Int(sensorDays), warmupSeconds: Int(warmupSeconds))
++    }
++}
++
++
++extension TransmitterMode {
++    /// The mode of a transmitter that reports these. Regular is what a stock
++    /// transmitter does: 10 days and a 2 hour warm-up.
++    public init(sensorDays: Int, warmupSeconds: Int) {
++        self = sensorDays <= 10 && warmupSeconds >= 7200 ? .regular : .extended
++    }
++}
+diff --git a/G6SensorKit/Sources/G6SensorCore/Model/Opcode.swift b/G6SensorKit/Sources/G6SensorCore/Model/Opcode.swift
+index 233c238..e48107e 100644
+--- a/G6SensorKit/Sources/G6SensorCore/Model/Opcode.swift
++++ b/G6SensorKit/Sources/G6SensorCore/Model/Opcode.swift
+@@ -53,6 +53,9 @@ enum Opcode: UInt8 {
+ 
+     case glucoseBackfillTx = 0x50
+     case glucoseBackfillRx = 0x51
++
++    case sessionParametersTx = 0x52
++    case sessionParametersRx = 0x53
+ }
+ 
+ 
 diff --git a/G6SensorKit/Sources/G6SensorCore/Session/ClockAlignment.swift b/G6SensorKit/Sources/G6SensorCore/Session/ClockAlignment.swift
 new file mode 100644
-index 0000000..7e9a8fb
+index 0000000..92dc081
 --- /dev/null
 +++ b/G6SensorKit/Sources/G6SensorCore/Session/ClockAlignment.swift
-@@ -0,0 +1,512 @@
+@@ -0,0 +1,518 @@
 +//
 +//  ClockAlignment.swift
 +//  G6SensorKit
@@ -4059,14 +4350,20 @@ index 0000000..7e9a8fb
 +    /// either: the reset is for the next connection.
 +    public let waitsForNextConnection: Bool
 +
-+    public init(resetAt: Date) {
++    /// The mode the reset puts an Anubis transmitter in. Nil sends the
++    /// reset without one.
++    public let mode: TransmitterMode?
++
++    public init(resetAt: Date, mode: TransmitterMode? = nil) {
 +        self.resetAt = resetAt
 +        self.waitsForNextConnection = false
++        self.mode = mode
 +    }
 +
 +    private init(waiting: Void) {
 +        self.resetAt = .distantFuture
 +        self.waitsForNextConnection = true
++        self.mode = nil
 +    }
 +
 +    public static let nextConnection = ClockResetRequest(waiting: ())
@@ -4688,10 +4985,20 @@ index 3cf1256..9d934c1 100644
      /// other client has had its reading and the link is the encrypted one
      /// its bonded login set up. The reply also reaches the other client,
 diff --git a/G6SensorKit/Sources/G6SensorCore/Session/TransmitterSession.swift b/G6SensorKit/Sources/G6SensorCore/Session/TransmitterSession.swift
-index d1341f2..c8c5640 100644
+index d1341f2..76fa410 100644
 --- a/G6SensorKit/Sources/G6SensorCore/Session/TransmitterSession.swift
 +++ b/G6SensorKit/Sources/G6SensorCore/Session/TransmitterSession.swift
-@@ -107,6 +107,33 @@ public protocol TransmitterCommandSource: AnyObject {
+@@ -77,6 +77,9 @@ public protocol TransmitterSessionDelegate: AnyObject {
+ 
+     func transmitterSession(_ session: any TransmitterSessioning, didReadBattery message: BatteryStatusRxMessage)
+ 
++    /// An Anubis transmitter said how long its sessions and its warm-up are.
++    func transmitterSession(_ session: any TransmitterSessioning, didReadSessionParameters message: SessionParametersRxMessage)
++
+     /// The transmitter's clock was read, which means authentication
+     /// succeeded — or, in a passive session, that another client's time read
+     /// was observed. Reported separately from glucose because a stopped or
+@@ -107,6 +110,37 @@ public protocol TransmitterCommandSource: AnyObject {
      func transmitterSession(_ session: any TransmitterSessioning, didFail command: Command, with error: Error)
  
      func transmitterSession(_ session: any TransmitterSessioning, didComplete command: Command, response: TransmitterRxMessage?)
@@ -4712,6 +5019,10 @@ index d1341f2..c8c5640 100644
 +    func transmitterSession(_ session: any TransmitterSessioning, didFinish request: ClockResetRequest, outcome: ClockResetOutcome)
 +}
 +
++extension TransmitterSessionDelegate {
++    public func transmitterSession(_ session: any TransmitterSessioning, didReadSessionParameters message: SessionParametersRxMessage) {}
++}
++
 +extension TransmitterCommandSource {
 +    public func transmitterSessionNeedsVersionBeforeCommands(_ session: any TransmitterSessioning) -> Bool {
 +        return false
@@ -4725,7 +5036,7 @@ index d1341f2..c8c5640 100644
  }
  
  public enum TransmitterError: Error {
-@@ -204,17 +231,56 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
+@@ -204,17 +238,56 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
      /// transmitter holds the link open.
      static let backfillFrameTimeout: TimeInterval = 5
  
@@ -4787,7 +5098,7 @@ index d1341f2..c8c5640 100644
  
          connection.delegate = self
      }
-@@ -329,14 +395,42 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
+@@ -329,14 +402,45 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
  
                  self.log.debug("Reading time")
                  let timeMessage = try peripheral.readTimeMessage()
@@ -4822,6 +5133,9 @@ index d1341f2..c8c5640 100644
 +                        let outcome = self.performClockReset(request, on: peripheral)
 +                        if case .written = outcome {
 +                            self.connection.scanAlongsideKnownPeripheral()
++                            // A restarted transmitter is asked again what it is.
++                            self.shouldReadTransmitterVersion = true
++                            self.lastSessionParameters = nil
 +                        }
 +                        commandSource.transmitterSession(self, didFinish: request, outcome: outcome)
 +                        return
@@ -4831,7 +5145,7 @@ index d1341f2..c8c5640 100644
                  while let command = self.commandSource?.dequeuePendingCommand(for: self) {
                      self.log.debug("Sending command: %@", String(describing: command))
                      do {
-@@ -408,18 +502,7 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
+@@ -408,18 +512,7 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
                  let calibrationMessage = try? peripheral.readCalibrationData()
  
                  if self.shouldReadTransmitterVersion {
@@ -4851,7 +5165,7 @@ index d1341f2..c8c5640 100644
                  }
  
                  let glucose = Glucose(
-@@ -449,6 +532,143 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
+@@ -449,6 +542,163 @@ public final class TransmitterSession: TransmitterSessioning, TransmitterConnect
          }
      }
  
@@ -4869,8 +5183,28 @@ index d1341f2..c8c5640 100644
 +        delegateQueue.async {
 +            self.delegate?.transmitterSession(self, didReadTransmitterVersion: versionMessage)
 +        }
++
++        // Only a modified transmitter has a mode to tell.
++        if versionMessage.isAnubis {
++            do {
++                let parameters = try peripheral.readSessionParameters()
++                lastSessionParameters = parameters
++                log.default("Transmitter mode %{public}@: sessions of %d days, warm-up of %d s, feature bits %d",
++                            parameters.mode.rawValue, Int(parameters.sensorDays), Int(parameters.warmupSeconds), Int(parameters.featureBits))
++                delegateQueue.async {
++                    self.delegate?.transmitterSession(self, didReadSessionParameters: parameters)
++                }
++            } catch let error {
++                lastSessionParameters = nil
++                log.error("Transmitter mode not read: %{public}@", String(describing: error))
++            }
++        }
 +        return versionMessage
 +    }
++
++    /// What the transmitter last said its mode is, in this app run. Read and
++    /// written on the session's own queue, where the command source is asked too.
++    public private(set) var lastSessionParameters: SessionParametersRxMessage?
 +
 +    /// `date` on the transmitter's clock. A date from before the clock last
 +    /// started, such as a command queued before a reset, is its zero: a
@@ -4973,9 +5307,9 @@ index d1341f2..c8c5640 100644
 +        let writtenAt = Date()
 +        let late = String(format: "%.2f", writtenAt.timeIntervalSince(request.resetAt))
 +        do {
-+            let response = try peripheral.resetTransmitter()
-+            log.default("Clock reset written %{public}@ s after the planned time; transmitter answered status %d",
-+                        late, Int(response.status))
++            let response = try peripheral.resetTransmitter(mode: request.mode)
++            log.default("Clock reset written %{public}@ s after the planned time, mode %{public}@; transmitter answered status %d",
++                        late, request.mode?.rawValue ?? "not given", Int(response.status))
 +            return .written(at: writtenAt, status: response.status)
 +        } catch PeripheralManagerError.notReady {
 +            // Nothing was written: the link was already gone.
@@ -4986,8 +5320,8 @@ index d1341f2..c8c5640 100644
 +        } catch let error {
 +            // The write may have arrived. A transmitter that restarts at once
 +            // sends no answer, so the next clock read is what tells.
-+            log.default("Clock reset written %{public}@ s after the planned time; no answer (%{public}@)",
-+                        late, String(describing: error))
++            log.default("Clock reset written %{public}@ s after the planned time, mode %{public}@; no answer (%{public}@)",
++                        late, request.mode?.rawValue ?? "not given", String(describing: error))
 +            return .written(at: writtenAt, status: nil)
 +        }
 +    }
@@ -4995,7 +5329,7 @@ index d1341f2..c8c5640 100644
      func transmitterConnection(_ connection: TransmitterConnection, shouldConnectPeripheral peripheral: CBPeripheral, advertisementData: [String: Any]) -> Bool {
          // G6/ONE transmitters advertise a name of "DexcomXX", where "XX" is
          // the last two characters of the transmitter ID.
-@@ -876,15 +1096,15 @@ fileprivate extension PeripheralManager {
+@@ -876,15 +1126,15 @@ fileprivate extension PeripheralManager {
          do {
              switch command {
              case .startSensor(let date, let sensorCode):
@@ -5014,7 +5348,7 @@ index d1341f2..c8c5640 100644
                  return try writeMessage(CalibrateGlucoseTxMessage(time: time, glucose: glucoseValue), for: .control)
              case .resetTransmitter:
                  return try writeMessage(ResetTxMessage(), for: .control)
-@@ -894,6 +1114,29 @@ fileprivate extension PeripheralManager {
+@@ -894,6 +1144,33 @@ fileprivate extension PeripheralManager {
          }
      }
  
@@ -5037,8 +5371,12 @@ index d1341f2..c8c5640 100644
 +    }
 +
 +    /// - Throws: PeripheralManagerError, unwrapped: `.notReady` means nothing was written.
-+    func resetTransmitter() throws -> ResetRxMessage {
-+        return try writeMessage(ResetTxMessage(), for: .control)
++    func resetTransmitter(mode: TransmitterMode? = nil) throws -> ResetRxMessage {
++        return try writeMessage(ResetTxMessage(mode: mode), for: .control)
++    }
++
++    func readSessionParameters() throws -> SessionParametersRxMessage {
++        return try writeMessage(SessionParametersTxMessage(), for: .control)
 +    }
 +
      func readGlucose() throws -> GlucoseRxMessage {
@@ -5282,10 +5620,10 @@ index ef56657..066f38d 100644
          }
 diff --git a/G6SensorKit/Tests/G6SensorCoreTests/ClockAlignmentTests.swift b/G6SensorKit/Tests/G6SensorCoreTests/ClockAlignmentTests.swift
 new file mode 100644
-index 0000000..778f3b2
+index 0000000..29e8fee
 --- /dev/null
 +++ b/G6SensorKit/Tests/G6SensorCoreTests/ClockAlignmentTests.swift
-@@ -0,0 +1,345 @@
+@@ -0,0 +1,372 @@
 +//
 +//  ClockAlignmentTests.swift
 +//  G6SensorCoreTests
@@ -5629,6 +5967,33 @@ index 0000000..778f3b2
 +        feed(&tracker, drift: 3, from: at(0), hours: 48)
 +        XCTAssertEqual(ClockDriftTracker(rawValue: tracker.rawValue), tracker)
 +        XCTAssertEqual(ClockDriftTracker(rawValue: [:]), ClockDriftTracker())
++    }
++
++    // MARK: Mode
++
++    /// The bytes seen on the wire between an Anubis transmitter and the app that sets its mode.
++    func testResetNamesTheMode() {
++        XCTAssertEqual(ResetTxMessage(mode: .extended).data, Data([0x42, 0x80, 0x26, 0xfa]))
++        XCTAssertEqual(ResetTxMessage(mode: .regular).data, Data([0x42, 0x40, 0x6a, 0x23]))
++        XCTAssertEqual(ResetTxMessage(mode: nil).data, Data([0x42, 0x86, 0x68]))
++        XCTAssertEqual(SessionParametersTxMessage().data, Data([0x52, 0x02, 0x9f, 0x48]))
++    }
++
++    func testTheTransmitterSaysItsMode() throws {
++        let extended = try XCTUnwrap(SessionParametersRxMessage(data: Data([0x53, 0x00, 0x3c, 0x0f, 0x00, 0xc0, 0x0b, 0x01, 0xc6])))
++        XCTAssertEqual(extended.sensorDays, 60)
++        XCTAssertEqual(extended.warmupSeconds, 3008)
++        XCTAssertEqual(extended.featureBits, 15)
++        XCTAssertEqual(extended.mode, .extended)
++
++        let regular = try XCTUnwrap(SessionParametersRxMessage(data: Data([0x53, 0x00, 0x0a, 0x0f, 0x00, 0x20, 0x1c, 0x0e, 0x75])))
++        XCTAssertEqual(regular.sensorDays, 10)
++        XCTAssertEqual(regular.warmupSeconds, 7200)
++        XCTAssertEqual(regular.mode, .regular)
++
++        // A changed byte fails the checksum; another length is another message.
++        XCTAssertNil(SessionParametersRxMessage(data: Data([0x53, 0x00, 0x0b, 0x0f, 0x00, 0x20, 0x1c, 0x0e, 0x75])))
++        XCTAssertNil(SessionParametersRxMessage(data: Data([0x53, 0x00, 0x0a])))
 +    }
 +}
 diff --git a/G6SensorKit/Tests/G6SensorCoreTests/CommandQueueTests.swift b/G6SensorKit/Tests/G6SensorCoreTests/CommandQueueTests.swift
