@@ -527,42 +527,56 @@ extension G6HostSpy: CGMManagerDelegate {
         #expect(manager.standby?.state.modeAtSessionStart == .extended)
     }
 
-    @Test("The session length follows the mode, and a length selected by hand stays while the mode does") func sessionLength() throws {
-        // Untouched: it becomes what the mode allows.
+    @Test("The session length follows the mode, and the length selected for extended mode is remembered") func sessionLength() throws {
+        // Untouched: extended gets the most the mode allows.
         var state = G6Pair.running(G6Pair.first, readings: [])
         #expect(state.sensorLifeDays == 10)
         state.followMode(.extended, days: 60)
         #expect(state.sensorLifeDays == 60)
+        #expect(state.extendedSessionDays == 60)
 
-        // Selected by hand in that mode: it stays.
-        state.sensorLifeDays = 20
-        state.followMode(.extended, days: 60)
-        #expect(state.sensorLifeDays == 20)
-
-        // The mode changes: the length does, both ways.
-        state.followMode(.regular, days: 10)
-        #expect(state.sensorLifeDays == 10)
-        state.followMode(.extended, days: 60)
-        #expect(state.sensorLifeDays == 60)
-
-        // Selected by hand before the mode was ever known: kept when the mode allows it.
+        // A length selected before the mode was ever known was selected for extended mode.
         var earlier = G6Pair.running(G6Pair.first, readings: []) { $0.sensorLifeDays = 20 }
         earlier.followMode(.extended, days: 60)
         #expect(earlier.sensorLifeDays == 20)
+        #expect(earlier.extendedSessionDays == 20)
         var tooLong = G6Pair.running(G6Pair.first, readings: []) { $0.sensorLifeDays = 20 }
         tooLong.followMode(.regular, days: 10)
         #expect(tooLong.sensorLifeDays == 10)
 
-        let restored = try #require(G6CGMManagerState(rawValue: state.rawValue))
-        #expect(restored.sessionLengthMode == .extended)
-
-        // Selecting a mode for the next sensor start shows the length that session will get.
+        // Selected in extended mode: remembered through regular and back, on both transmitters.
         let manager = try G6Pair.pair()
         manager.setModeAtSessionStart(.extended)
         #expect(manager.state.sensorLifeDays == 60)
-        #expect(manager.standby?.state.sensorLifeDays == 60)
+        manager.setSensorLifeDays(20)
+        #expect(manager.state.extendedSessionDays == 20)
+        #expect(manager.standby?.state.extendedSessionDays == 20)
+
+        manager.setSensorLifeDays(15)
         manager.setModeAtSessionStart(.regular)
         #expect(manager.state.sensorLifeDays == 10)
+        #expect(manager.standby?.state.sensorLifeDays == 10)
+        // A length selected in regular mode is not the one for extended.
+        manager.setSensorLifeDays(10)
+        #expect(manager.state.extendedSessionDays == 15)
+
+        manager.setModeAtSessionStart(.extended)
+        #expect(manager.state.sensorLifeDays == 15)
+        #expect(manager.standby?.state.sensorLifeDays == 15)
+
+        // Kept across a relaunch and a change of transmitters.
+        let restored = try #require(G6CGMManagerState(rawValue: manager.state.rawValue))
+        #expect(restored.extendedSessionDays == 15)
+        #expect(restored.sessionLengthMode == .extended)
+        #expect(manager.useStandbyForDosing())
+        #expect(manager.state.extendedSessionDays == 15)
+        #expect(manager.standby?.state.extendedSessionDays == 15)
+
+        // What the transmitter allows is the limit.
+        var capped = G6Pair.running(G6Pair.first, readings: [])
+        capped.extendedSessionDays = 45
+        capped.followMode(.extended, days: 30)
+        #expect(capped.sensorLifeDays == 30)
     }
 
     @Test("A transmitter that stays away is noticed: after a reset sooner than otherwise") func silence() {
