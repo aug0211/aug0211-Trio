@@ -72,5 +72,13 @@ extension TrioRemoteControl {
             payload: payload,
             customNotificationMessage: "Meal logged"
         )
+
+        // A meal without a bolus starts nothing that recalculates: COB would stay as it was until the next
+        // loop, up to five minutes. The meal is saved; a failed determination only delays the COB update.
+        do {
+            try await apsManager.determineBasalSync()
+        } catch {
+            warning(.remote, "COB recalculation after a remote meal failed", error: error)
+        }
     }
 }
