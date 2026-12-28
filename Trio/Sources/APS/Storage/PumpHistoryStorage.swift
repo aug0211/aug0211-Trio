@@ -456,7 +456,10 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
                         enteredBy: NightscoutTreatment.local,
                         bolus: nil,
                         insulin: event.bolus?.amount as Decimal?,
-                        notes: nil,
+                        // A remote bolus that waited for another one says so in its entry.
+                        notes: eventType == .bolus
+                            ? event.timestamp.flatMap { RemoteBolusNotes.shared.note(forManualBolusAt: $0) }
+                            : nil,
                         carbs: nil,
                         fat: nil,
                         protein: nil,
