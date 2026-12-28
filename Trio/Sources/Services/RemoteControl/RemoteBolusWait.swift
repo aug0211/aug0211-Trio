@@ -4,8 +4,8 @@ import Foundation
 ///
 /// A pump delivers one bolus at a time, and slowly: an SMB of half a unit keeps an Omnipod busy for twenty seconds.
 /// A remote bolus that arrived in that time was refused. It now waits for the pump, and then delivers what is left of
-/// the request: when the sender could not have known of the bolus that was running, that bolus is insulin they did
-/// not count on, and it is taken off. When they did know of it, they asked for theirs on top, and get all of it.
+/// the request: the bolus that was running is taken off it, always. The total delivered is then what was asked for,
+/// and never more, whether or not the sender had counted on the bolus that was running.
 enum RemoteBolusWait {
     /// The longest a remote bolus waits for the pump.
     static let timeout: TimeInterval = 90
@@ -18,13 +18,7 @@ enum RemoteBolusWait {
     /// - Parameters:
     ///   - running: the programmed units of the bolus that was being delivered.
     ///   - increment: the pump's bolus step. The result is rounded down to it, never up.
-    static func remainder(
-        requested: Decimal,
-        running: Decimal,
-        runningIsUnknownToSender: Bool,
-        increment: Decimal
-    ) -> Decimal {
-        guard runningIsUnknownToSender else { return requested }
+    static func remainder(requested: Decimal, running: Decimal, increment: Decimal) -> Decimal {
         let left = requested - running
         guard left > 0 else { return 0 }
         guard increment > 0 else { return left }
@@ -42,7 +36,6 @@ enum RemoteBolusWait {
         requested: Decimal,
         running: Decimal,
         runningIsAutomatic: Bool,
-        runningIsUnknownToSender: Bool,
         delivered: Decimal?
     ) -> String {
         let other = "\(runningIsAutomatic ? "An SMB" : "A bolus") of \(format(running)) U was in progress"
@@ -50,13 +43,10 @@ enum RemoteBolusWait {
         guard let delivered else {
             return "\(from) \(other) and the pump stayed busy for \(Int(timeout)) seconds. No bolus delivered."
         }
-        guard runningIsUnknownToSender else {
-            return "\(from) \(other), which the sender had seen. Delivered \(format(delivered)) U after it finished."
-        }
         guard delivered > 0 else {
-            return "\(from) \(other), which the sender had not seen, and covers the request. No bolus delivered."
+            return "\(from) \(other) and covers the request. No bolus delivered."
         }
-        return "\(from) \(other), which the sender had not seen. Delivered \(format(delivered)) U after it finished."
+        return "\(from) \(other) and was taken off. Delivered \(format(delivered)) U after it finished."
     }
 
     static func format(_ units: Decimal) -> String {

@@ -39,10 +39,9 @@ extension TrioRemoteControl {
 
         // The pump delivers another bolus: wait for it, and deliver what is left of the request. See `RemoteBolusWait`.
         if let running = await pumpBolusToWaitFor() {
-            let unknownToSender = await isUnknownToSender(running, payload: payload)
             info(
                 .remote,
-                "Remote bolus of \(requested) U waits: \(running.isAutomatic ? "an SMB" : "a bolus") of \(running.units) U is in progress, \(unknownToSender ? "not seen" : "seen") by the sender"
+                "Remote bolus of \(requested) U waits: \(running.isAutomatic ? "an SMB" : "a bolus") of \(running.units) U is in progress"
             )
             await RemoteNotificationResponseManager.shared.sendResponseNotification(
                 to: payload.replyAddresses,
@@ -64,7 +63,6 @@ extension TrioRemoteControl {
                     requested: requested,
                     running: running.units,
                     runningIsAutomatic: running.isAutomatic,
-                    runningIsUnknownToSender: unknownToSender,
                     delivered: delivered
                 )
             }
@@ -80,7 +78,6 @@ extension TrioRemoteControl {
             remaining = RemoteBolusWait.remainder(
                 requested: requested,
                 running: running.units,
-                runningIsUnknownToSender: unknownToSender,
                 increment: settings.preferences.bolusIncrement
             )
             let text = note(delivered: remaining)
@@ -170,32 +167,6 @@ extension TrioRemoteControl {
             if let running = pumpBolusInProgress() { return running }
             guard apsManager.pumpManager?.status.pumpStatus.bolusing == true, Date() < deadline else { return nil }
             try? await Task.sleep(nanoseconds: 250_000_000)
-        }
-    }
-
-    /// Whether the sender could not have known of `running`, by the rules of the treatment guard. When that cannot
-    /// be worked out it counts as not known, which delivers less.
-    private func isUnknownToSender(_ running: RemoteTreatmentGuard.InFlightBolus, payload: CommandPayload) async -> Bool {
-        let objectIds = NightscoutObjectIdStore.shared.snapshot()
-        let context = treatmentGuardContext(for: payload, objectIds: objectIds)
-        guard let stored = try? await Self.fetchTreatmentGuardBoluses(
-            since: context.lookbackStart,
-            objectIds: objectIds,
-            context: treatmentGuardStoreContext()
-        ) else { return true }
-        let boluses = RemoteTreatmentGuard.bolusCandidates(
-            stored: stored,
-            pumpBolusInProgress: running,
-            pendingRemoteBolus: nil,
-            now: context.now
-        )
-        return RemoteTreatmentGuard.unknownBoluses(boluses, context: context).contains { unknown in
-            RemoteTreatmentGuard.isSameBolus(
-                date: unknown.candidate.date,
-                units: unknown.candidate.amount,
-                as: running.date,
-                units: running.units
-            )
         }
     }
 
