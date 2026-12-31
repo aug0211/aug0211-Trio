@@ -67,12 +67,18 @@ final class LogExport: Injectable {
         self.deviceLogStore = deviceLogStore
     }
 
-    func makeFile(_ kind: Kind, days: Int) async throws -> URL {
+    /// `hours`, when given, takes the place of `days`: the last hours only.
+    func makeFile(_ kind: Kind, days: Int, hours: Int? = nil) async throws -> URL {
         let backgroundTask = await BackgroundTask(name: "Share Logs")
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         let started = Date()
         do {
-            let file = try await writeLog(kind, days: days, into: directory.appendingPathComponent("log", isDirectory: true))
+            let file = try await writeLog(
+                kind,
+                days: days,
+                hours: hours,
+                into: directory.appendingPathComponent("log", isDirectory: true)
+            )
             try Task.checkCancellation()
             let written = Date()
             let archive = try Self.zip(file, in: directory)
@@ -115,12 +121,14 @@ final class LogExport: Injectable {
         return archive
     }
 
-    func writeLog(_ kind: Kind, days: Int, into directory: URL) async throws -> URL {
+    func writeLog(_ kind: Kind, days: Int, hours: Int? = nil, into directory: URL) async throws -> URL {
         let now = Date()
-        let window = DateInterval(start: now.addingTimeInterval(-Double(max(days, 1)) * 24 * 60 * 60), end: now)
+        let length = hours.map { Double(max($0, 1)) * 60 * 60 } ?? Double(max(days, 1)) * 24 * 60 * 60
+        let window = DateInterval(start: now.addingTimeInterval(-length), end: now)
         let (pump, cgm) = await deviceSnapshots()
 
         var header = LogFileHeader(kind: kind, days: days, created: now, pump: pump, cgm: cgm)
+        header.hours = hours
         if kind == .all {
             if let settingsManager {
                 header.settings = LogFileHeader.settingsLines(

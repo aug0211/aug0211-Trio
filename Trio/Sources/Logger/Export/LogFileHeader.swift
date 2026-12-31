@@ -9,6 +9,8 @@ struct LogFileHeader {
 
     var kind: LogExport.Kind
     var days: Int
+    /// The last hours only, in place of `days`.
+    var hours: Int?
     var created: Date
     var pump: Device?
     var cgm: Device?
@@ -25,12 +27,17 @@ struct LogFileHeader {
         }
     }
 
+    private var covers: String {
+        if let hours { return hours == 1 ? "hour" : "\(hours) hours" }
+        return days == 1 ? "24 hours" : "\(days) days"
+    }
+
     var text: String {
         let formatter = LogFileWriter.timestampFormatter(milliseconds: false)
         var lines = [
             title,
             "Created: \(formatter.string(from: created))",
-            "Covers: last \(days == 1 ? "24 hours" : "\(days) days")",
+            "Covers: last \(covers)",
             "Personal details such as your Nightscout address, passwords and device serial numbers have been removed."
         ]
         lines += Self.section("App", Self.app())

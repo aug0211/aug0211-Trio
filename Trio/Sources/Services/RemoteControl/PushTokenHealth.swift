@@ -11,8 +11,9 @@ extension Notification.Name {
 /// Three things, each time Trio comes to the foreground and with every glucose reading:
 /// it asks iOS for the token again, so a token iOS replaced is picked up without a restart;
 /// it sends itself a silent test push now and then, and Apple's answer says whether the token
-/// works; and when Apple refuses the token it drops it, asks for a new one, and tells Nightscout,
-/// so a follower knows before sending a command that will not arrive.
+/// works; and when Apple refuses the token it tells Nightscout, so a follower knows before sending
+/// a command that will not arrive, and checks again every few minutes. The token can be dropped
+/// for a new one by hand.
 ///
 /// The test push is signed with the key a follower's command last carried for its reply, kept in
 /// the keychain. Until a first command has arrived there is no key, and only the asking is done.
@@ -169,14 +170,13 @@ actor PushTokenHealth {
                 info(.remote, "Push token check: Apple accepts this phone's push token")
             }
         case .rejected:
-            warning(
-                .remote,
-                "Push token check: Apple refuses this phone's push token (\(check.reason ?? "")). Remote commands cannot arrive. Asking for a new token."
-            )
-            // Dropping the token is the one way an app has to ask for another.
-            await MainActor.run {
-                UIApplication.shared.unregisterForRemoteNotifications()
-                UIApplication.shared.registerForRemoteNotifications()
+            // The token is not dropped here: a refused token has come back by itself within the
+            // hour, and dropping it is untried. It is asked for more often, and checked again.
+            if previous != .rejected {
+                warning(
+                    .remote,
+                    "Push token check: Apple refuses this phone's push token (\(check.reason ?? "")). Remote commands cannot arrive."
+                )
             }
         }
 

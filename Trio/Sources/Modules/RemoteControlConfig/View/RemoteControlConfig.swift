@@ -195,7 +195,7 @@ private struct PushTokenStatusSection: View {
             return String(localized: "Apple accepted this phone's push token. Checked \(time).")
         case .rejected:
             return String(
-                localized: "Apple refuses this phone's push token (\(check.reason ?? "")), so remote commands cannot arrive. Trio keeps asking for a new token. Checked \(time)."
+                localized: "Apple refuses this phone's push token (\(check.reason ?? "")), so remote commands cannot arrive. Trio checks again every few minutes: a refused token has come back by itself. Checked \(time)."
             )
         case nil:
             return PushTokenHealth.canCheck

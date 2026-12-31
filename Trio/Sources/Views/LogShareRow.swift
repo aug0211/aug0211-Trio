@@ -60,6 +60,7 @@ struct LogShareRow: View {
             "How far back?",
             isPresented: $showDays,
             actions: [
+                GlassSheetAction("Last Hour") { share(days: 1, hours: 1) },
                 GlassSheetAction("Last 24 Hours") { share(days: 1) },
                 GlassSheetAction("Last 3 Days") { share(days: 3) },
                 GlassSheetAction("Last 7 Days") { share(days: 7) }
@@ -88,13 +89,13 @@ struct LogShareRow: View {
         }
     }
 
-    private func share(days: Int) {
+    private func share(days: Int, hours: Int? = nil) {
         guard let kind = pendingKind, let logExport else { return }
         pendingKind = nil
         isPreparing = true
         Task { @MainActor in
             do {
-                let url = try await logExport.makeFile(kind, days: days)
+                let url = try await logExport.makeFile(kind, days: days, hours: hours)
                 file = url
                 sharedFile = SharedFile(url: url)
             } catch {

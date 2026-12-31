@@ -225,6 +225,33 @@ import Testing
         #expect(pump.text.contains("Name: Example Pump\nPlugin: com.example.pump\n## StubManager\n"))
     }
 
+    @Test("The last hour holds the last hour only") func lastHour() async throws {
+        let appLog = InMemoryLogSink()
+        appLog.accept(Self.record("two hours ago", level: .info, at: Date().addingTimeInterval(-2 * 60 * 60)))
+        appLog.accept(Self.record("ten minutes ago", level: .info, at: Date().addingTimeInterval(-10 * 60)))
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let export = LogExport(
+            appLog: appLog,
+            deviceLogStore: DeviceLogStore(
+                storageURL: directory.appendingPathComponent("logs/DeviceLog.sqlite"),
+                isProtectedDataAvailable: { true }
+            ),
+            pump: StubManager(),
+            cgm: StubCGMManager(),
+            storedValues: SensitiveValues()
+        )
+
+        let hour = try String(contentsOf: export.writeLog(.all, days: 1, hours: 1, into: directory.appendingPathComponent("hour")), encoding: .utf8)
+        #expect(hour.contains("\nCovers: last hour\n"))
+        #expect(hour.contains("ten minutes ago"))
+        #expect(!hour.contains("two hours ago"))
+
+        let day = try String(contentsOf: export.writeLog(.all, days: 1, into: directory.appendingPathComponent("day")), encoding: .utf8)
+        #expect(day.contains("\nCovers: last 24 hours\n"))
+        #expect(day.contains("two hours ago"))
+    }
+
     @Test("Pump and CGM files hold only their own device lines") func deviceFilesFilterSources() async throws {
         let fixture = try await Self.makeFixture()
         defer { try? FileManager.default.removeItem(at: fixture.directory) }
