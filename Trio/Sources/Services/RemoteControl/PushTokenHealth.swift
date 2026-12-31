@@ -82,6 +82,27 @@ actor PushTokenHealth {
             .getValue(SigningKey.self, forKey: keychainKey, defaultValue: nil, reportError: false)
     }
 
+    /// Whether Trio can check its token: a follower's command has brought the key.
+    nonisolated static var canCheck: Bool { signingKey != nil }
+
+    /// Drops the token and asks iOS for another, whatever Apple last said about it: the one way an
+    /// app has to ask for a new one. True when iOS then gave a different token.
+    func requestNewToken() async -> Bool {
+        let before = UserDefaults.standard.string(forKey: "deviceToken")
+        info(.remote, "Push token: dropping the token and asking iOS for a new one")
+        await MainActor.run { UIApplication.shared.unregisterForRemoteNotifications() }
+        try? await Task.sleep(for: .seconds(2))
+        await MainActor.run { UIApplication.shared.registerForRemoteNotifications() }
+        // The answer comes through the app delegate, which stores and uploads a new token.
+        for _ in 0 ..< 20 {
+            try? await Task.sleep(for: .milliseconds(500))
+            if UserDefaults.standard.string(forKey: "deviceToken") != before { break }
+        }
+        let changed = UserDefaults.standard.string(forKey: "deviceToken") != before
+        info(.remote, changed ? "Push token: iOS gave a new token" : "Push token: iOS gave the same token again")
+        return changed
+    }
+
     /// Asks iOS for the token and checks it with Apple, each when it is due. `force` checks now.
     func tick(force: Bool = false) async {
         guard !isRunning else { return }

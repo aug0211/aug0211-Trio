@@ -112,6 +112,8 @@ extension RemoteControlConfig {
 private struct PushTokenStatusSection: View {
     @State private var check = PushTokenHealth.stored
     @State private var isChecking = false
+    @State private var isRequesting = false
+    @State private var requestResult: String?
 
     var body: some View {
         Section(
@@ -140,7 +142,29 @@ private struct PushTokenStatusSection: View {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.bordered)
-            .disabled(isChecking)
+            .disabled(isChecking || !PushTokenHealth.canCheck)
+
+            Button {
+                isRequesting = true
+                requestResult = nil
+                Task {
+                    let changed = await PushTokenHealth.shared.requestNewToken()
+                    requestResult = changed
+                        ? String(localized: "iOS gave a new token. Trio uploaded it to Nightscout. Send a command to try it.")
+                        : String(localized: "iOS gave the same token again.")
+                    check = PushTokenHealth.stored
+                    isRequesting = false
+                }
+            } label: {
+                Label(isRequesting ? "Requesting…" : "Request New Token", systemImage: "key")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+            .disabled(isRequesting)
+
+            if let requestResult {
+                Text(requestResult).font(.footnote).foregroundStyle(.secondary)
+            }
         }
         .listRowBackground(Color.chart)
         .onReceive(Foundation.NotificationCenter.default.publisher(for: .pushTokenCheckDidChange)) { _ in
@@ -174,7 +198,11 @@ private struct PushTokenStatusSection: View {
                 localized: "Apple refuses this phone's push token (\(check.reason ?? "")), so remote commands cannot arrive. Trio keeps asking for a new token. Checked \(time)."
             )
         case nil:
-            return String(localized: "No answer from Apple yet.")
+            return PushTokenHealth.canCheck
+                ? String(localized: "No answer from Apple yet.")
+                : String(
+                    localized: "Trio cannot check yet: no remote command has reached this build, and a command brings the key the check needs. If commands fail, try Request New Token."
+                )
         }
     }
 }
