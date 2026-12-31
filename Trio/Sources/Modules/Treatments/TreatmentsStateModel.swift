@@ -54,6 +54,9 @@ extension Treatments {
         var iob: Decimal = 0
 
         var currentBG: Decimal = 0
+        var isGlucoseVeryLow = false
+        var isCurrentBGSmoothed = false
+        var isCurrentBGManual = false
         var fifteenMinInsulin: Decimal = 0
         var deltaBG: Decimal = 0
         var targetDifferenceInsulin: Decimal = 0
@@ -64,16 +67,6 @@ extension Treatments {
         var wholeCalc: Decimal = 0
         var factoredInsulin: Decimal = 0
         var insulinCalculated: Decimal = 0
-        var dosingMode: DosingMode = .open
-
-        /// What oref says is still needed on top of scheduled basal, discounted by the user's
-        /// Recommended Bolus Percentage and capped at Max Bolus. Never `smbToDeliver`, which oref
-        /// pairs with a compensating low temp that is not enacted here.
-        var algorithmSuggestedBolus: Decimal {
-            guard insulinRequired > 0 else { return 0 }
-            return min(insulinRequired * fraction, maxBolus)
-        }
-
         var fraction: Decimal = 0
         var basal: Decimal = 0
         var fattyMeals: Bool = false
@@ -374,7 +367,6 @@ extension Treatments {
         @MainActor private func setupSettings() async {
             units = settingsManager.settings.units
             fraction = settings.settings.overrideFactor
-            dosingMode = settings.settings.dosingMode
             fattyMeals = settings.settings.fattyMeals
             fattyMealFactor = settings.settings.fattyMealFactor
             sweetMeals = settings.settings.sweetMeals
@@ -897,10 +889,14 @@ extension Treatments.StateModel {
         let shown = Array(objects.drop(while: { GlucoseSmoothingGate.shared.isHeld($0.date) }))
         glucoseFromPersistence = shown
 
-        // Always use the most recent reading for current glucose: the primary value, smoothed when
-        // smoothing is on, as the loop doses from.
-        // The calculator waits for it too, so it always matches the chart.
-        let lastGlucose = shown.first?.primaryGlucose ?? 0
+        func algorithmGlucose(_ glucose: GlucoseStored?) -> Decimal {
+            guard let glucose else { return 0 }
+            return Decimal(BaseGlucoseStorage.algorithmGlucoseValue(for: glucose, shouldSmoothGlucose: isSmoothingEnabled))
+        }
+
+        // Always use the most recent reading for current glucose: the value the loop doses from.
+        // The calculator waits for a held reading too, so it always matches the chart.
+        let lastGlucose = algorithmGlucose(shown.first)
 
         // Filter for readings less than 20 minutes old
         let twentyMinutesAgo = Date().addingTimeInterval(-20 * 60)
@@ -911,15 +907,20 @@ extension Treatments.StateModel {
 
         // Calculate delta using newest and oldest readings within 20-minute window
         let delta: Decimal
-        if let newestInWindow = recentObjects.first?.primaryGlucose, let oldestInWindow = recentObjects.last?.primaryGlucose {
+        if let newestInWindow = recentObjects.first, let oldestInWindow = recentObjects.last {
             // Newest is at index 0, oldest is at the last index
-            delta = Decimal(newestInWindow) - Decimal(oldestInWindow)
+            delta = algorithmGlucose(newestInWindow) - algorithmGlucose(oldestInWindow)
         } else {
             // Not enough data points in the window
             delta = 0
         }
 
-        currentBG = Decimal(lastGlucose)
+        currentBG = lastGlucose
+        // Of the reading that is shown: a held one is not the current value yet.
+        isCurrentBGSmoothed = isSmoothingEnabled && shown.first.map { !$0.isManual && ($0.smoothedGlucose ?? 0) != 0 } == true
+        isCurrentBGManual = shown.first?.isManual == true
+        // Smoothing lags a fast drop, so the raw reading also counts: the newest one, also while it is held.
+        isGlucoseVeryLow = min(lastGlucose, Decimal(objects.first?.glucose ?? 0)) < 54
         deltaBG = delta
     }
 

@@ -29,6 +29,7 @@ final class BaseBolusCalculationManager: BolusCalculationManager, Injectable {
 
     private struct GlucoseVariables {
         var currentBG: Decimal
+        var rawBG: Decimal
         var deltaBG: Decimal
     }
 
@@ -206,15 +207,21 @@ final class BaseBolusCalculationManager: BolusCalculationManager, Injectable {
     }
 
     /// Updates glucose-related variables based on recent readings
-    /// - Parameter objects: Array of GlucoseStored objects
+    /// - Parameters:
+    ///   - objects: Array of GlucoseStored objects
+    ///   - shouldSmoothGlucose: Whether to use smoothed glucose, as oref does
     /// - Returns: GlucoseVariables containing current blood glucose and delta
-    private func updateGlucoseVariables(with allObjects: [GlucoseStored]) -> GlucoseVariables {
+    private func updateGlucoseVariables(with allObjects: [GlucoseStored], shouldSmoothGlucose: Bool) -> GlucoseVariables {
+        func algorithmGlucose(_ glucose: GlucoseStored?) -> Decimal {
+            guard let glucose else { return 0 }
+            return Decimal(BaseGlucoseStorage.algorithmGlucoseValue(for: glucose, shouldSmoothGlucose: shouldSmoothGlucose))
+        }
+
         // Newest first. A new reading waits for its smoothing pass (see GlucoseSmoothingGate), as
         // every display of it does, so the calculator always matches what is on screen.
         let objects = Array(allObjects.drop(while: { GlucoseSmoothingGate.shared.isHeld($0.date) }))
-        // Always use the most recent reading for current glucose regardless of time. The primary
-        // value: smoothed when smoothing is on, as the loop doses from.
-        let lastGlucose = objects.first?.primaryGlucose ?? 0
+        // Always use the most recent reading for current glucose regardless of time
+        let lastGlucose = algorithmGlucose(objects.first)
 
         // Filter for readings less than 20 minutes old
         let twentyMinutesAgo = Date().addingTimeInterval(-20 * 60)
@@ -231,15 +238,13 @@ final class BaseBolusCalculationManager: BolusCalculationManager, Injectable {
         let delta: Decimal
         if recentObjects.count >= 2 {
             // Newest is at index 0, oldest is at the last index
-            let newestInWindow = recentObjects.first?.primaryGlucose ?? 0
-            let oldestInWindow = recentObjects.last?.primaryGlucose ?? 0
-            delta = Decimal(newestInWindow) - Decimal(oldestInWindow)
+            delta = algorithmGlucose(recentObjects.first) - algorithmGlucose(recentObjects.last)
         } else {
             // Not enough data points in the window
             delta = 0
         }
 
-        return GlucoseVariables(currentBG: Decimal(lastGlucose), deltaBG: delta)
+        return GlucoseVariables(currentBG: lastGlucose, rawBG: Decimal(objects.first?.glucose ?? 0), deltaBG: delta)
     }
 
     /// Updates bolus calculator variables based on recent determinations and current settings
@@ -324,7 +329,10 @@ final class BaseBolusCalculationManager: BolusCalculationManager, Injectable {
                 context: glucoseFetchContext
             )
             let glucoseVars = await glucoseFetchContext.perform {
-                self.updateGlucoseVariables(with: glucoseObjects)
+                self.updateGlucoseVariables(
+                    with: glucoseObjects,
+                    shouldSmoothGlucose: self.settingsManager.settings.smoothGlucose
+                )
             }
 
             // Fetch determination data
@@ -371,6 +379,7 @@ final class BaseBolusCalculationManager: BolusCalculationManager, Injectable {
                 maxIOB: maxIOB,
                 maxCOB: maxCOB,
                 minPredBG: minPredBG ?? bolusVars.minPredBG,
+                rawBG: glucoseVars.rawBG,
                 lastLoopDate: lastLoopDate
             )
         } catch {
@@ -440,7 +449,8 @@ final class BaseBolusCalculationManager: BolusCalculationManager, Injectable {
         let isLoopStale = Date().timeIntervalSince(input.lastLoopDate) > 15 * 60
 
         // don't recommend insulin when current glucose or minPredBG is < 54 or last sucessful loop was over 15 minutes ago
-        if input.currentBG < 54 || input.minPredBG < 54 || isLoopStale {
+        // Smoothing lags a fast drop, so the raw reading also counts
+        if min(input.currentBG, input.rawBG ?? input.currentBG) < 54 || input.minPredBG < 54 || isLoopStale {
             insulinCalculated = 0
             debug(.bolus, "Recommendation set to 0 U: BG or min predicted BG below 54 mg/dL, or last loop over 15 min ago")
         } else {
@@ -544,6 +554,7 @@ struct CalculationInput: Sendable {
     let maxIOB: Decimal // Maximum allowed IOB to be used for rec. bolus calculation
     let maxCOB: Decimal // Maximum allowed COB to be used for rec. bolus calculation
     let minPredBG: Decimal // Minimum Predicted Glucose determined by Oref
+    var rawBG: Decimal? = nil // Unsmoothed current glucose; currentBG is smoothed when smoothing is on
     let lastLoopDate: Date // Date at which loop last completed successfully
 }
 
