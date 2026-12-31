@@ -71,21 +71,42 @@ private final class G6HostSpy {
         case otherEvent
     }
 
-    let queue = DispatchQueue(label: "G6HostSpy")
-    fileprivate var heard: [Heard] = []
+    private let lock = NSLock()
+    private var items: [Heard] = []
+
+    fileprivate var heard: [Heard] {
+        get { lock.lock(); defer { lock.unlock() }; return items }
+        set { lock.lock(); defer { lock.unlock() }; items = newValue }
+    }
+
+    fileprivate func note(_ item: Heard) {
+        lock.lock()
+        defer { lock.unlock() }
+        items.append(item)
+    }
 
     func attach(to manager: PairedG6Manager) {
-        manager.delegateQueue = queue
         manager.cgmManagerDelegate = self
     }
 
-    /// Everything queued for the host has arrived when this returns.
+    /// Everything queued for the host has arrived when this returns: the manager delivers its calls on tasks,
+    /// one after the other, and nothing more has come for a moment.
     func settled() -> [Heard] {
-        queue.sync { heard }
+        var last = -1
+        var quiet = 0
+        for _ in 0 ..< 200 {
+            let count = heard.count
+            quiet = count == last ? quiet + 1 : 0
+            last = count
+            if quiet >= 6 { break }
+            Thread.sleep(forTimeInterval: 0.02)
+        }
+        return heard
     }
 
     func reset() {
-        queue.sync { heard = [] }
+        _ = settled()
+        heard = []
     }
 }
 
@@ -96,13 +117,13 @@ extension G6HostSpy: CGMManagerDelegate {
 
     func cgmManager(_: CGMManager, hasNew readingResult: CGMReadingResult) {
         if case let .newData(samples) = readingResult {
-            heard.append(.readings(samples.map { $0.quantity.doubleValue(for: .milligramsPerDeciliter) }))
+            note(.readings(samples.map { $0.quantity.doubleValue(for: .milligramsPerDeciliter) }))
         }
     }
 
     func cgmManager(_: CGMManager, hasNew events: [PersistedCgmEvent]) {
         for event in events {
-            heard.append(event.type == .sensorStart ? .sensorStarted(transmitterID: event.deviceIdentifier) : .otherEvent)
+            note(event.type == .sensorStart ? .sensorStarted(transmitterID: event.deviceIdentifier) : .otherEvent)
         }
     }
 
@@ -110,7 +131,7 @@ extension G6HostSpy: CGMManagerDelegate {
 
     func cgmManagerDidUpdateState(_ manager: CGMManager) {
         let transmitterID = (manager.rawState["transmitterID"] as? String) ?? ""
-        heard.append(.stateChanged(transmitterID: transmitterID))
+        note(.stateChanged(transmitterID: transmitterID))
     }
 
     func credentialStoragePrefix(for _: CGMManager) -> String { "spy" }
