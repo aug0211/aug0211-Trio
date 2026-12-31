@@ -913,7 +913,9 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
                     remoteCommands: remoteCommands,
                     profileEditLimits: profileEditLimits,
                     scheduledSwitches: scheduledSwitches,
-                    scheduledSwitchesFingerprint: scheduledSwitches.fingerprint
+                    scheduledSwitchesFingerprint: scheduledSwitches.fingerprint,
+                    pushTokenStatus: PushTokenHealth.nightscoutStatus?.status,
+                    pushTokenCheckedAt: PushTokenHealth.nightscoutStatus?.checkedAt
                 )
 
                 guard let nightscout = nightscoutAPI, isNetworkReachable else {

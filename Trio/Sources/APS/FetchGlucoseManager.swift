@@ -393,6 +393,7 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
         deviceDataManager.heartbeat(date: Date())
 
         TelemetryClient.shared.checkAndSendIfOverdueInBackground()
+        Task { await PushTokenHealth.shared.tick() }
 
         endBackgroundTaskSafely(&backgroundTaskID, taskName: "Glucose Store and Heartbeat Decision")
     }

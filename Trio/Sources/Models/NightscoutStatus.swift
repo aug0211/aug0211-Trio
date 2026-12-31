@@ -163,6 +163,10 @@ struct NightscoutProfileStore: JSON {
     /// Default is named by its store key.
     var scheduledSwitches: [ScheduledProfileSwitch]? = nil
     var scheduledSwitchesFingerprint: String? = nil
+    /// "ok" or "rejected": what Apple's push service last said about `deviceToken`. While it is
+    /// "rejected", remote commands do not reach Trio.
+    var pushTokenStatus: String? = nil
+    var pushTokenCheckedAt: Date? = nil
 }
 
 /// The values a remote profile editor may offer, glucose in `units`.

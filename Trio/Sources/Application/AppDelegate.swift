@@ -30,6 +30,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, ObservableObject, UNUserNoti
         // Remote-command notifications that came in while Trio was suspended.
         RemoteCommandNotifications.clearDelivered()
         telemetry?.checkAndSendIfOverdue(reason: .foreground)
+        Task { await PushTokenHealth.shared.tick() }
     }
 
     func application(
@@ -37,6 +38,13 @@ class AppDelegate: NSObject, UIApplicationDelegate, ObservableObject, UNUserNoti
         didReceiveRemoteNotification userInfo: [AnyHashable: Any],
         fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
     ) {
+        // Trio's own test of its push token: Apple's answer to the sender was the point.
+        if userInfo[PushTokenHealth.pushMarker] != nil {
+            debug(.remote, "Push token check: the test push arrived")
+            completionHandler(.noData)
+            return
+        }
+
         debug(.remote, "Received remote notification")
 
         do {

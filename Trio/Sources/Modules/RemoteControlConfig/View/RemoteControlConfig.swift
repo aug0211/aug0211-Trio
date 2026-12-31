@@ -86,6 +86,8 @@ extension RemoteControlConfig {
                         .frame(maxWidth: .infinity)
                     }
                 ).listRowBackground(Color.chart)
+
+                PushTokenStatusSection()
             }
             .listSectionSpacing(sectionSpacing)
             .sheet(isPresented: $shouldDisplayHint) {
@@ -102,6 +104,77 @@ extension RemoteControlConfig {
             .navigationTitle("Remote Control")
             .navigationBarTitleDisplayMode(.automatic)
             .settingsHighlightScroll()
+        }
+    }
+}
+
+/// Whether Apple delivers pushes to this phone, which remote commands depend on.
+private struct PushTokenStatusSection: View {
+    @State private var check = PushTokenHealth.stored
+    @State private var isChecking = false
+
+    var body: some View {
+        Section(
+            header: Text("Push Delivery"),
+            footer: Text(
+                "Remote commands reach Trio as pushes from Apple. Trio sends itself a silent test push now and then to see that they arrive. The check needs one remote command to have arrived first."
+            )
+        ) {
+            VStack(alignment: .leading, spacing: 6) {
+                Label(title, systemImage: symbol)
+                    .foregroundStyle(check.verdict == .rejected ? Color.red : Color.primary)
+                    .bold()
+                Text(detail)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Button {
+                isChecking = true
+                Task {
+                    await PushTokenHealth.shared.tick(force: true)
+                    check = PushTokenHealth.stored
+                    isChecking = false
+                }
+            } label: {
+                Label(isChecking ? "Checking…" : "Check Now", systemImage: "arrow.clockwise")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+            .disabled(isChecking)
+        }
+        .listRowBackground(Color.chart)
+        .onReceive(Foundation.NotificationCenter.default.publisher(for: .pushTokenCheckDidChange)) { _ in
+            check = PushTokenHealth.stored
+        }
+    }
+
+    private var title: String {
+        switch check.verdict {
+        case .alive: String(localized: "Working")
+        case .rejected: String(localized: "Not Working")
+        case nil: String(localized: "Not Checked Yet")
+        }
+    }
+
+    private var symbol: String {
+        switch check.verdict {
+        case .alive: "checkmark.circle"
+        case .rejected: "exclamationmark.triangle.fill"
+        case nil: "questionmark.circle"
+        }
+    }
+
+    private var detail: String {
+        let time = check.checkedAt.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? ""
+        switch check.verdict {
+        case .alive:
+            return String(localized: "Apple accepted this phone's push token. Checked \(time).")
+        case .rejected:
+            return String(
+                localized: "Apple refuses this phone's push token (\(check.reason ?? "")), so remote commands cannot arrive. Trio keeps asking for a new token. Checked \(time)."
+            )
+        case nil:
+            return String(localized: "No answer from Apple yet.")
         }
     }
 }

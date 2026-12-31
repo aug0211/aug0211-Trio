@@ -25,6 +25,8 @@ extension TrioRemoteControl {
         } else {
             debug(.remote, "Push device token and environment unchanged")
         }
+        // Whether Apple accepts the token is another matter than whether it changed.
+        Task { await PushTokenHealth.shared.tick() }
     }
 
     private func isRunningInAPNSProductionEnvironment() -> Bool {

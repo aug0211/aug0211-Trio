@@ -121,6 +121,9 @@ class TrioRemoteControl: Injectable {
             return
         }
 
+        // The command is the follower's, by the shared secret: its key signs Trio's test pushes.
+        PushTokenHealth.remember(commandPayload.replyAddresses.first)
+
         // A repeat of a handled command is logged only, also when it arrives after the time window
         if !commandPayload.commandType.hasOwnReplayGuard, handledCommands.handledCommandId(of: commandPayload, at: Date()) {
             warning(.remote, "Command already handled. Details: \(commandPayload.humanReadableDescription())")
