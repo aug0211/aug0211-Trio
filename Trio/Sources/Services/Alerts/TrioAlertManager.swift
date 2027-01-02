@@ -720,8 +720,7 @@ extension BaseTrioAlertManager: TrioModalAlertResponder, TrioUserNotificationAle
         Task { @MainActor in
             criticalAudioOwner = nil
             criticalAudioPlayer?.stop()
-            if alarmScheduler == nil { alarmScheduler = CriticalAlertAlarmScheduler() }
-            alarmScheduler?.cancelAllAlarms()
+            alarmScheduler.cancelAllAlarms()
         }
     }
 
@@ -742,8 +741,7 @@ extension BaseTrioAlertManager: TrioModalAlertResponder, TrioUserNotificationAle
             }
         }
         Task { @MainActor in
-            if alarmScheduler == nil { alarmScheduler = CriticalAlertAlarmScheduler() }
-            alarmScheduler?.logAlarms(reason: reason)
+            alarmScheduler.logAlarms(reason: reason)
         }
     }
 

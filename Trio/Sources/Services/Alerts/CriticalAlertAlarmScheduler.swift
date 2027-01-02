@@ -162,6 +162,8 @@ final class CriticalAlertAlarmScheduler {
 
     /// Cancels or stops every AlarmKit alarm Trio has, scheduled or ringing.
     func cancelAllAlarms() {
+        // None is set for later any more, so none is held back for the system to ring.
+        delayed.removeAll()
         guard #available(iOS 26, *) else { return }
         #if canImport(AlarmKit)
             do {
